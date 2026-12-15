@@ -1,7 +1,7 @@
 import { Helper } from "../Helper";
 import { EntityCardConfig } from "../types/lovelace-mushroom/cards/entity-card-config";
 import { SwipeCardConfig } from "../types/lovelace-mushroom/cards/swipe-card-config";
-import { StackCardConfig } from "../types/homeassistant/lovelace/cards/types";
+import { LovelaceGridCardConfig, StackCardConfig } from "../types/homeassistant/lovelace/cards/types";
 
 import { AbstractCard } from "./AbstractCard";
 import { SwipeCard } from "./SwipeCard";
@@ -44,7 +44,7 @@ class GroupedCard {
    *
    * @return {AbstractCard} A card object.
    */
-  getCard(): EntityCardConfig | SwipeCardConfig | StackCardConfig {
+  getCard(): EntityCardConfig | SwipeCardConfig | StackCardConfig | LovelaceGridCardConfig {
 
     // Group entity cards into pairs and create vertical stacks
     const groupedEntityCards = [];
@@ -61,11 +61,14 @@ class GroupedCard {
     }
 
     // When the user opted to always see every device, skip the horizontally
-    // scrolling swipe card and stack every group vertically instead.
+    // scrolling swipe card and lay every card out two per row instead. A
+    // single card keeps the full width.
     if (Helper.linus_dashboard_config?.show_all_devices) {
       return {
-        type: "vertical-stack",
-        cards: groupedEntityCards,
+        type: "grid",
+        columns: Math.min(2, this.config.cards.length),
+        square: false,
+        cards: this.config.cards as LovelaceGridCardConfig["cards"],
       };
     }
 
