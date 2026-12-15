@@ -18,6 +18,9 @@
     <a href="https://github.com/Thank-you-Linus/Linus-Dashboard/stargazers">
       <img src="https://img.shields.io/github/stars/Thank-you-Linus/Linus-Dashboard?style=social" alt="GitHub Stars"/>
     </a>
+    <a href="https://github.com/Thank-you-Linus/Linus-Dashboard/releases">
+      <img src="https://img.shields.io/github/downloads/Thank-you-Linus/Linus-Dashboard/total?style=social&logo=github&label=Downloads" alt="Total downloads"/>
+    </a>
   </p>
 
 ![Validate HACS](https://github.com/Thank-you-Linus/Linus-Dashboard/actions/workflows/validate.yml/badge.svg) ![Check Status](https://github.com/Thank-you-Linus/Linus-Dashboard/actions/workflows/main-check.yml/badge.svg) [![Latest release](https://img.shields.io/github/v/release/Thank-you-Linus/Linus-Dashboard.svg)](https://github.com/Thank-you-Linus/Linus-Dashboard/releases) [![GitHub latest commit](https://badgen.net/github/last-commit/Thank-you-Linus/Linus-Dashboard)](https://github.com/Thank-you-Linus/Linus-Dashboard/commit/) [![GitHub contributors](https://badgen.net/github/contributors/Thank-you-Linus/Linus-Dashboard)](https://GitHub.com/Thank-you-Linus/Linus-Dashboard/graphs/contributors/)
@@ -83,6 +86,8 @@
 
 Linus Dashboard is a Plug n Play magic dashboard designed to simplify and elevate your Home Assistant experience. It automatically organizes your devices into smart sections, grouped by rooms and device types, without requiring complicated setup.
 
+It is an auto-generated dashboard with no YAML: Linus builds it from the areas and floors you already have in Home Assistant, and places new devices on its own.
+
 Key features:
 
 - 🏠 **Smart Room Navigation**
@@ -96,6 +101,7 @@ Key features:
 
 - 🔗 **Keep Your Custom Dashboards**
   Already built the perfect energy view? Embed it in Linus! [Learn more →](docs/EMBEDDED_DASHBOARDS.md)
+  Switching from another dashboard? See what you keep and how to go back. [Learn more →](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS.md)
 
 - ⚡ **Install in 5 Minutes**
   Just plug, play, and enjoy. No YAML required.
@@ -156,6 +162,8 @@ _Example: Energy dashboard embedded seamlessly in Linus_
 
 [Complete guide with step-by-step setup →](docs/EMBEDDED_DASHBOARDS.md)
 
+**Switching from another dashboard?** Linus never edits your existing dashboards: it adds its own panel next to them. See what you keep, what to check and how to go back. [Learn more →](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS.md)
+
 ---
 
 ## 🌟 Features You'll Love
@@ -192,6 +200,7 @@ _Example: Energy dashboard embedded seamlessly in Linus_
 
 - [📊 Activity Detection Guide](docs/ACTIVITY_DETECTION.md) - Understand room occupancy tracking
 - [📖 Embedded Dashboards](docs/EMBEDDED_DASHBOARDS.md) - Integrate custom views
+- [🔄 Switching to Linus Dashboard](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS.md) - What you keep, what to check, how to go back
 - [📚 Full Documentation Map](docs/DOCUMENTATION_MAP.md) - Complete guide index
 
 ### Prerequisites
@@ -237,9 +246,10 @@ The project includes a complete development environment that sets up automatical
 make dev         # Start Home Assistant development server
 make bootstrap    # Create the HA admin account + token via the API (no browser)
 make fake-house  # Provision the fake house test entities (bootstraps first if needed)
-make build       # Build frontend (development)
+make build       # Build frontend
 make build-prod  # Build frontend (production)
 make build-watch # Build frontend in watch mode
+make clean       # Remove generated files from www/
 make lint        # Run ESLint and Prettier
 make install     # Install all dependencies
 ```
@@ -299,13 +309,30 @@ With Home Assistant 2025.1+, you can drag & drop rooms directly in HA settings (
 **Q: Can I use Linus with my existing dashboard?**
 **Yes!** Use embedded dashboards to integrate your custom views seamlessly. You can keep your energy monitoring, camera views, or any custom dashboard while enjoying Linus's automatic organization.
 [Setup guide →](docs/EMBEDDED_DASHBOARDS.md)
+Your existing dashboard is never edited and stays where it is. [Learn more →](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS.md)
 
 **Q: Do I need Linus Brain?**
 **No** - Linus Dashboard works standalone. Linus Brain is an optional upgrade for advanced AI activity detection and automation.
 [Compare features →](https://thankyou-linus.com/)
 
 **Q: Does Linus Dashboard create its own room/floor entities, or do I need another integration for that?**
-**It creates them natively.** For every area and floor (and the whole house), Linus Dashboard adds its own group entities — presence detection, and a controllable "all lights"/"all switches"/"all fans"/"all covers"/"all sirens" for each — with no other integration required. Each one exposes rich attributes (member list, active count, icon, color) and forwards full feature control where it makes sense (brightness for lights, speed for fans, position for covers), not just on/off. You can turn any of them off per-domain from the integration's options if you'd rather not have them.
+**It creates them natively.** For every area and floor (and the whole house), Linus Dashboard adds its own group entities — presence detection, and a controllable "all lights"/"all switches"/"all fans"/"all covers"/"all sirens" for each — with no other integration required. Each one exposes rich attributes (member list, active count, icon, color) and forwards full feature control where it makes sense (brightness for lights, speed for fans, position for covers), not just on/off. In the integration's options, the **Group entities** step chooses the levels (rooms, floors, whole home) each kind of group is created at, and can skip groups with a single member (a room with one thermostat). Unticking a level removes those entities from Home Assistant; the next level's groups then contain the entities directly. The room cards use the room presence and all lights groups.
+
+Every group entity (and the on/off `binary_sensor` aggregate sensors) also counts its members at leaf level: `total` (members), `active_count` / `active_entity_ids` (members that are on/open/detected) and `unavailable_count` / `unavailable_entity_ids` (members that are `unavailable`, `unknown`, or declared but missing from Home Assistant). A leaf shared by two sub-groups is counted once in all of these. For example, the number of closed shutters in a floor's living spaces, each morning:
+
+```jinja
+{{ state_attr('cover.linus_dashboard_shutter_floor_pieces_a_vivre', 'total')
+   - state_attr('cover.linus_dashboard_shutter_floor_pieces_a_vivre', 'active_count')
+   - state_attr('cover.linus_dashboard_shutter_floor_pieces_a_vivre', 'unavailable_count') }}
+```
+
+**Q: Can the scene chips of the light popup show the scene's colors?**
+**Yes, for scenes created in Home Assistant.** In a room's light popup, each scene chip takes the dominant color of the lights the scene turns on.
+- **Colored automatically:** scenes created in Home Assistant (scene editor, `scenes.yaml`, `scene.create`) whose lights are set to a color, or to a white temperature (shown as a warm or cool tint) — for administrator accounts.
+- **Not colored automatically:** Philips Hue scenes and other scenes provided by an integration (their colors are not known to Home Assistant), scenes without any colored light, and every scene for non-administrator accounts.
+- **Fallback:** the chip keeps its usual neutral look, or shows the color you choose for that scene in the integration options (Settings → Devices & services → Linus Dashboard → Configure, "Scene chip colors" step). A chosen color always wins over the detected one.
+
+After editing a scene, reload the dashboard to see its new color.
 
 ### Troubleshooting
 

@@ -16,7 +16,10 @@
       <img src="https://discordapp.com/api/guilds/1104794215440978042/widget.png?style=shield" alt="Communauté Discord"/>
     </a>
     <a href="https://github.com/Thank-you-Linus/Linus-Dashboard/stargazers">
-      <img src="https://img.shields.io/github/stars/Thank-you-Linus/Linus-Dashboard?style=social" alt="Étoiles GitHub"/>
+      <img src="https://img.shields.io/github/stars/Thank-you-Linus/Linus-Dashboard?style=social&logo=github&label=%C3%89toiles" alt="Étoiles GitHub"/>
+    </a>
+    <a href="https://github.com/Thank-you-Linus/Linus-Dashboard/releases">
+      <img src="https://img.shields.io/github/downloads/Thank-you-Linus/Linus-Dashboard/total?style=social&logo=github&label=T%C3%A9l%C3%A9chargements" alt="Téléchargements au total"/>
     </a>
   </p>
 
@@ -83,6 +86,8 @@
 Linus Dashboard est un tableau de bord magique Plug n Play conçu pour simplifier et améliorer votre expérience Home Assistant.
 Il organise automatiquement vos appareils en sections intelligentes, regroupées par pièces et types d'appareils, sans nécessiter de configuration compliquée.
 
+C'est un tableau de bord généré automatiquement, sans YAML : Linus le construit à partir des pièces et étages que vous avez déjà dans Home Assistant, et range seul les nouveaux appareils.
+
 **Fonctionnalités principales** :
 
 - 🏠 **Navigation Intelligente par Pièce**
@@ -96,6 +101,7 @@ Il organise automatiquement vos appareils en sections intelligentes, regroupées
 
 - 🔗 **Gardez Vos Tableaux de Bord Personnalisés**
   Vous avez déjà créé la vue énergétique parfaite ? Intégrez-la dans Linus ! [En savoir plus →](docs/EMBEDDED_DASHBOARDS.md)
+  Vous venez d'un autre tableau de bord ? Voyez ce que vous gardez et comment revenir en arrière. [En savoir plus →](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS-fr.md)
 
 - ⚡ **Installation en 5 Minutes**
   Branchez, utilisez et profitez. Aucun YAML requis.
@@ -156,6 +162,8 @@ _Exemple : Tableau de bord énergétique intégré de manière transparente dans
 
 [Guide complet avec configuration étape par étape →](docs/EMBEDDED_DASHBOARDS.md)
 
+**Vous venez d'un autre tableau de bord ?** Linus ne modifie jamais vos tableaux de bord existants : il ajoute son propre panneau à côté. Voyez ce que vous gardez, quoi vérifier et comment revenir en arrière. [En savoir plus →](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS-fr.md)
+
 ---
 
 ## 🌟 Fonctionnalités que vous allez adorer
@@ -189,6 +197,7 @@ _Exemple : Tableau de bord énergétique intégré de manière transparente dans
 **Découvrez les fonctionnalités :**
 - [📊 Guide de Détection d'Activité](docs/ACTIVITY_DETECTION.md) - Comprendre le suivi d'occupation des pièces
 - [📖 Tableaux de Bord Intégrés](docs/EMBEDDED_DASHBOARDS.md) - Intégrer des vues personnalisées
+- [🔄 Passer à Linus Dashboard](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS-fr.md) - Ce que vous gardez, quoi vérifier, comment revenir en arrière
 - [📚 Carte Complète de la Documentation](docs/DOCUMENTATION_MAP.md) - Index complet des guides
 
 ### Prérequis
@@ -253,7 +262,7 @@ Après l’installation, suivez ces étapes :
 - ✅ Certaines entités sont intentionnellement cachées (non disponibles, entités de configuration)
 
 **Q: Comment réorganiser mes pièces ?**
-Avec Home Assistant 2025.1+, vous pouvez glisser-déposer les pièces directement dans les paramètres HA (Paramètres → Zones et secteurs). Linus respecte automatiquement votre ordre manuel.
+Avec Home Assistant 2025.1+, vous pouvez glisser-déposer les pièces directement dans les paramètres HA (Paramètres → Pièces, étiquettes et zones). Linus respecte automatiquement votre ordre manuel.
 [En savoir plus →](docs/MANUAL_ORDERING.md)
 
 ### Fonctionnalités & Compatibilité
@@ -261,10 +270,30 @@ Avec Home Assistant 2025.1+, vous pouvez glisser-déposer les pièces directemen
 **Q: Puis-je utiliser Linus avec mon tableau de bord existant ?**
 **Oui !** Utilisez les tableaux de bord intégrés pour intégrer vos vues personnalisées de manière transparente. Vous pouvez garder votre monitoring énergétique, vues caméras ou tout tableau de bord personnalisé tout en profitant de l'organisation automatique de Linus.
 [Guide de configuration →](docs/EMBEDDED_DASHBOARDS.md)
+Votre tableau de bord existant n'est jamais modifié et reste où il est. [En savoir plus →](https://github.com/Thank-you-Linus/Linus-Dashboard/blob/main/docs/SWITCHING_TO_LINUS-fr.md)
 
 **Q: Ai-je besoin de Linus Brain ?**
 **Non** - Linus Dashboard fonctionne de manière autonome. Linus Brain est une mise à niveau optionnelle pour la détection d'activité par IA et l'automatisation avancée.
 [Comparer les fonctionnalités →](https://thankyou-linus.com/)
+
+**Q: Linus Dashboard crée-t-il ses propres entités de pièce/étage, ou faut-il une autre intégration ?**
+**Il les crée nativement.** Pour chaque pièce et chaque étage (et la maison entière), Linus Dashboard ajoute ses propres entités de groupe — détection de présence, et un « toutes les lumières »/« tous les interrupteurs »/« tous les ventilateurs »/« tous les volets »/« toutes les sirènes » pilotable pour chacun — sans autre intégration. Dans les options de l'intégration, l'étape **Entités de groupe** choisit les niveaux (pièces, étages, toute la maison) auxquels chaque type de groupe est créé, et peut ne pas créer les groupes d'un seul membre (une pièce avec un seul thermostat). Décocher un niveau supprime ces entités de Home Assistant ; les groupes du niveau suivant contiennent alors directement les entités. Les cartes de pièce utilisent les groupes de présence et de lumières des pièces.
+
+Chaque entité de groupe (et les capteurs d'agrégat `binary_sensor` tout-ou-rien) compte aussi ses membres au niveau des feuilles : `total` (membres), `active_count` / `active_entity_ids` (membres allumés/ouverts/détectés) et `unavailable_count` / `unavailable_entity_ids` (membres `unavailable`, `unknown`, ou déclarés mais absents de Home Assistant). Une feuille partagée par deux sous-groupes n'est comptée qu'une fois dans chacun de ces attributs. Par exemple, le nombre de volets fermés dans les pièces à vivre d'un étage, chaque matin :
+
+```jinja
+{{ state_attr('cover.linus_dashboard_shutter_floor_pieces_a_vivre', 'total')
+   - state_attr('cover.linus_dashboard_shutter_floor_pieces_a_vivre', 'active_count')
+   - state_attr('cover.linus_dashboard_shutter_floor_pieces_a_vivre', 'unavailable_count') }}
+```
+
+**Q: Les chips de scène de la popup lumière peuvent-elles afficher les couleurs de la scène ?**
+**Oui, pour les scènes créées dans Home Assistant.** Dans la popup lumière d'une pièce, chaque chip de scène prend la couleur dominante des lampes que la scène allume.
+- **Colorées automatiquement :** les scènes créées dans Home Assistant (éditeur de scènes, `scenes.yaml`, `scene.create`) dont les lampes sont réglées en couleur, ou en température de blanc (affichée en teinte chaude ou froide) — pour les comptes administrateurs.
+- **Non colorées automatiquement :** les scènes Philips Hue et les autres scènes fournies par une intégration (Home Assistant ne connaît pas leurs couleurs), les scènes sans lampe colorée, et toutes les scènes pour les comptes non administrateurs.
+- **Repli :** la chip garde son aspect neutre habituel, ou affiche la couleur que vous choisissez pour cette scène dans les options de l'intégration (Paramètres → Appareils et services → Linus Dashboard → Configurer, étape « Couleurs des chips de scène »). Une couleur choisie passe toujours avant la couleur détectée.
+
+Après avoir modifié une scène, rechargez le tableau de bord pour voir sa nouvelle couleur.
 
 ### Dépannage
 

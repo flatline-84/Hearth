@@ -27,9 +27,10 @@ only applies at that level.
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import (
     area_registry as ar,
@@ -51,13 +52,25 @@ from .aggregate import (
     resolve_active_states,
 )
 from .const import (
+    CONF_GROUP_SCOPES,
+    CONF_SKIP_SINGLE_MEMBER_GROUPS,
     DOMAIN,
+    GROUP_SCOPE_AREA,
+    GROUP_SCOPE_FLOOR,
+    GROUP_SCOPE_GLOBAL,
+    GROUP_SCOPES,
     get_area_device_info,
     get_floor_device_info,
     get_global_device_info,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# entity_ids of every live Linus Dashboard group entity (filled in
+# NestedGroupMixin._init_group, discarded in async_will_remove_from_hass).
+# compute_group_attributes reads it to tell a sub-group whose first state is
+# not written yet (pending) from a plain leaf — see its docstring.
+_GROUP_ENTITY_IDS: set[str] = set()
 
 
 @dataclass
@@ -73,11 +86,21 @@ class ExclusionConfig:
     excluded_integrations: set[str] = field(default_factory=set)
 
     @classmethod
-    def from_config_entry(cls, config_entry: ConfigEntry) -> "ExclusionConfig":
-        """Build from the same options keys used by _build_aggregate_sensors."""
+    def from_config_entry(
+        cls, config_entry: ConfigEntry, hass: HomeAssistant
+    ) -> "ExclusionConfig":
+        """
+        Build from the config entry's exclusion options.
+
+        Excluded labels are expanded into the concrete entity/device/area id
+        sets: a label excludes whatever carries it (an entity, a device and
+        so all its entities, or an area and so everything in it), and every
+        scan then only has to check ids. Floors carry no labels in Home
+        Assistant. The frontend does the same expansion (Helper.initialize).
+        """
         options = config_entry.options
         excluded_targets = options.get("excluded_targets") or {}
-        return cls(
+        exclusions = cls(
             excluded_domains=set(options.get("excluded_domains") or []),
             excluded_device_classes=set(options.get("excluded_device_classes") or []),
             excluded_entity_ids=set(excluded_targets.get("entity_id") or []),
@@ -86,6 +109,27 @@ class ExclusionConfig:
             excluded_floor_ids=set(excluded_targets.get("floor_id") or []),
             excluded_integrations=set(options.get("excluded_integrations") or []),
         )
+        exclusions.expand_labels(hass, set(excluded_targets.get("label_id") or []))
+        return exclusions
+
+    def expand_labels(self, hass: HomeAssistant, label_ids: set[str]) -> None:
+        """Add the entities, devices and areas carrying any of label_ids."""
+        if not label_ids:
+            return
+        entity_reg = er.async_get(hass)
+        device_reg = dr.async_get(hass)
+        area_reg = ar.async_get(hass)
+        for label_id in label_ids:
+            self.excluded_entity_ids.update(
+                entry.entity_id
+                for entry in er.async_entries_for_label(entity_reg, label_id)
+            )
+            self.excluded_device_ids.update(
+                device.id for device in dr.async_entries_for_label(device_reg, label_id)
+            )
+            self.excluded_area_ids.update(
+                area.id for area in ar.async_entries_for_label(area_reg, label_id)
+            )
 
 
 @dataclass
@@ -113,6 +157,103 @@ def _resolve_entity_area_id(
         if device:
             return device.area_id
     return None
+
+
+@dataclass(frozen=True)
+class GroupScopeConfig:
+    """
+    Which levels one kind of group is built at, read from the options.
+
+    `scopes`: the levels (area, floor, global) the user kept for this kind.
+    `skip_single_member`: also skip a group that would have a single member,
+    a plain duplicate of that member (a room with one thermostat).
+    """
+
+    scopes: frozenset[str] = frozenset(GROUP_SCOPES)
+    skip_single_member: bool = False
+
+    @classmethod
+    def from_config_entry(
+        cls, config_entry: ConfigEntry, kind: str
+    ) -> "GroupScopeConfig":
+        """Read `kind`'s levels; a kind the options never mention keeps all."""
+        options = config_entry.options
+        group_scopes = options.get(CONF_GROUP_SCOPES) or {}
+        scopes = group_scopes.get(kind)
+        if scopes is None:
+            scopes = GROUP_SCOPES
+        skipped = options.get(CONF_SKIP_SINGLE_MEMBER_GROUPS) or []
+        return cls(
+            scopes=frozenset(scopes) & frozenset(GROUP_SCOPES),
+            skip_single_member=kind in skipped,
+        )
+
+    def wants(self, scope: str, member_ids: list[str]) -> bool:
+        """Whether a group at `scope` with these members is built."""
+        if scope not in self.scopes or not member_ids:
+            return False
+        return not (self.skip_single_member and len(member_ids) < 2)
+
+
+def build_scoped_groups(
+    scope_config: GroupScopeConfig,
+    area_members: dict[str, list[str]],
+    floor_areas: dict[str, list[str]],
+    *,
+    make_area: Callable[[str, list[str]], Any],
+    make_floor: Callable[[str, list[str]], Any],
+    make_global: Callable[[list[str]], Any],
+) -> list:
+    """
+    Build the area > floor > global hierarchy of one kind of group.
+
+    `area_members`: area_id -> raw member entity_ids. `floor_areas`: floor_id
+    -> area_ids on that floor. Each `make_*` builds (or reuses) one group and
+    returns it; this function only decides which groups exist and who their
+    members are.
+
+    A level that is not built hands its members up to the next one: with the
+    area groups off, a floor group contains the raw entities of its areas;
+    with the floor groups off too, the global group contains them all. The
+    same holds for a group skipped for having a single member. With every
+    level on, floor groups contain the area groups and the global group the
+    floor groups, as always. As before, the global group only covers areas
+    that are on a floor.
+    """
+    entities: list = []
+
+    # area_id -> what stands for that area one level up
+    area_level: dict[str, list[str]] = {}
+    for area_id, member_ids in area_members.items():
+        if not member_ids:
+            continue
+        if scope_config.wants(GROUP_SCOPE_AREA, member_ids):
+            entity = make_area(area_id, list(member_ids))
+            entities.append(entity)
+            area_level[area_id] = [entity.entity_id]
+        else:
+            area_level[area_id] = list(member_ids)
+
+    global_members: list[str] = []
+    for floor_id, areas_on_floor in floor_areas.items():
+        member_ids = [
+            entity_id
+            for area_id in areas_on_floor
+            for entity_id in area_level.get(area_id, [])
+        ]
+        if not member_ids:
+            continue
+        if scope_config.wants(GROUP_SCOPE_FLOOR, member_ids):
+            entity = make_floor(floor_id, member_ids)
+            entities.append(entity)
+            global_members.append(entity.entity_id)
+        else:
+            global_members.extend(member_ids)
+
+    if scope_config.wants(GROUP_SCOPE_GLOBAL, global_members):
+        entities.append(make_global(global_members))
+
+    return entities
 
 
 def domain_is_excluded(domain: str, exclusions: ExclusionConfig) -> bool:
@@ -309,6 +450,50 @@ def resolve_floors_for_areas(
     return floor_areas, floor_names
 
 
+def _collect_leaves(
+    hass: HomeAssistant,
+    member_entity_ids: list[str] | tuple[str, ...],
+    leaf_ids: set[str],
+    seen: set[str],
+) -> int:
+    """
+    Add the distinct leaves under `member_entity_ids` to `leaf_ids`, walking
+    nested sub-groups through their published `entity_id` (direct members).
+
+    Returns the leaves that could not be identified: a nested sub-group
+    exposing `active_entity_ids` but an absent or empty member list (a
+    group with no member publishes `total` 0) contributes its `total`
+    as-is. Pending sub-groups contribute nothing (see
+    compute_group_attributes); `seen` guards against a sub-group reached
+    twice or a membership cycle.
+    """
+    unidentified = 0
+    for entity_id in member_entity_ids:
+        if entity_id in seen:
+            continue
+        seen.add(entity_id)
+        state_obj = hass.states.get(entity_id)
+        nested_active = (
+            state_obj.attributes.get("active_entity_ids") if state_obj else None
+        )
+        if isinstance(nested_active, list | tuple):
+            nested_members = state_obj.attributes.get(ATTR_ENTITY_ID)
+            if isinstance(nested_members, list | tuple) and nested_members:
+                unidentified += _collect_leaves(hass, nested_members, leaf_ids, seen)
+            else:
+                nested_total = state_obj.attributes.get("total")
+                unidentified += (
+                    nested_total
+                    if isinstance(nested_total, int)
+                    else len(nested_active)
+                )
+            continue
+        if entity_id in _GROUP_ENTITY_IDS:
+            continue
+        leaf_ids.add(entity_id)
+    return unidentified
+
+
 def compute_group_attributes(
     hass: HomeAssistant,
     *,
@@ -331,14 +516,30 @@ def compute_group_attributes(
     state exposes an `active_entity_ids` attribute (only this integration's
     group entities do — a foreign group never gets scanned in as a member in
     the first place, see scan_domain_members); its lists are spliced in
-    instead of the member being counted as one unit, and its `total` replaces
-    the 1 it would otherwise contribute. Without this, a floor chip read
-    "rooms with at least one active entity" and a global chip "floors with at
-    least one active entity" — never the number of active entities, and never
-    the number the popup lists for the same perimeter. Unavailable/unknown
+    instead of the member being counted as one unit, and `total` counts the
+    distinct leaves reached through its `entity_id` (see _collect_leaves), so
+    a leaf shared by two sub-groups is counted once, as in the lists.
+    Without this, a floor chip read "rooms with at least one active entity"
+    and a global chip "floors with at least one active entity" — never the
+    number of active entities, and never the number the popup lists for the
+    same perimeter. Unavailable/unknown
     nested members are propagated even when the nested group itself is
     unavailable, so an unavailable intermediate group does not hide its leaf
-    members.
+    members. A non-group member with no state at all in HA is listed as
+    unavailable too (it counts in `total` and cannot report), but stays out of
+    icon/color.
+
+    How that contract is held when a sub-group is fully offline: HA core
+    writes no attributes at all for an entity whose `available` is False, so
+    NestedGroupMixin keeps `available` True and writes the `unavailable` state
+    itself (see NestedGroupMixin.available/_stringify_state) — the attributes
+    above are therefore always published, even by a fully-offline group.
+    The one window where they are still missing is startup: a member known as
+    a Linus Dashboard group (_GROUP_ENTITY_IDS) but without
+    `active_entity_ids` yet — no state, or HA's restored `unavailable` state
+    (`restored: true`) before the entity is added — is *pending*: counted in
+    no list and not in `total`. The parent recomputes when that sub-group
+    writes its first real state (attribute changes wake it too, see below).
 
     Reactivity needs nothing extra: async_track_state_change_event also fires
     on an attribute-only change, so a sub-group publishing a new
@@ -362,12 +563,21 @@ def compute_group_attributes(
     entity_states: dict[str, str] = {}
     active_ids: list[str] = []
     unavailable_ids: list[str] = []
-    total = 0
 
     for entity_id in member_entity_ids:
         state_obj = hass.states.get(entity_id)
+        if entity_id in _GROUP_ENTITY_IDS and (
+            state_obj is None
+            or not isinstance(
+                state_obj.attributes.get("active_entity_ids"), list | tuple
+            )
+        ):
+            # Pending sub-group (startup order): not a leaf, see docstring.
+            continue
         if state_obj is None:
-            total += 1
+            # Declared member absent from HA (entity removed, integration not
+            # loaded): a leaf that cannot report, so it is listed unavailable.
+            unavailable_ids.append(entity_id)
             continue
 
         available = state_obj.state not in ("unavailable", "unknown")
@@ -377,17 +587,12 @@ def compute_group_attributes(
         nested_active = state_obj.attributes.get("active_entity_ids")
         if isinstance(nested_active, list | tuple):
             nested_unavailable = state_obj.attributes.get("unavailable_entity_ids")
-            nested_total = state_obj.attributes.get("total")
-            total += (
-                nested_total if isinstance(nested_total, int) else len(nested_active)
-            )
             if isinstance(nested_unavailable, list | tuple):
                 unavailable_ids.extend(nested_unavailable)
             if available:
                 active_ids.extend(nested_active)
             continue
 
-        total += 1
         if not available:
             unavailable_ids.append(entity_id)
         if available and state_obj.state in resolved_active_states:
@@ -397,6 +602,8 @@ def compute_group_attributes(
     # dict.fromkeys dedups while preserving member order.
     active_ids = list(dict.fromkeys(active_ids))
     unavailable_ids = list(dict.fromkeys(unavailable_ids))
+    leaf_ids: set[str] = set()
+    total = _collect_leaves(hass, member_entity_ids, leaf_ids, set()) + len(leaf_ids)
 
     icon = compute_icon(hass, domain, entity_states, device_class)
     color = compute_color(domain, device_class, entity_states)
@@ -488,7 +695,8 @@ async def build_nested_domain_groups(
     member_entity_ids)` must construct and return one group entity; this
     function only handles scanning, exclusion, and nesting — not the
     domain-specific control behavior (turn_on/turn_off/...), which stays in
-    each platform's entity class.
+    each platform's entity class. The levels built follow the `domain` kind
+    of the group scope options (see build_scoped_groups).
     """
     if domain_is_excluded(domain, exclusions):
         return []
@@ -497,60 +705,50 @@ async def build_nested_domain_groups(
         hass, domain=domain, device_class=None, exclusions=exclusions
     )
     entry_id = config_entry.entry_id
-    entities: list = []
-    area_group_ids: dict[str, str] = {}
 
-    for area_id, member_ids in scoped.area_entities.items():
-        if not member_ids:
-            continue
+    def make_area(area_id: str, member_ids: list[str]):
         area_device_info = get_area_device_info(
             entry_id, area_id, scoped.area_names[area_id]
         )
         ensure_area_device_placed(hass, entry_id, area_id, area_device_info)
-        unique_id = f"{unique_id_prefix}_area_{area_id}"
-        entity = entity_factory(
+        return entity_factory(
             hass,
-            unique_id,
+            f"{unique_id_prefix}_area_{area_id}",
             translation_key,
             {"name": scoped.area_names[area_id]},
             area_device_info,
             member_ids,
         )
-        entities.append(entity)
-        area_group_ids[area_id] = entity.entity_id
 
-    floor_group_ids: list[str] = []
-    for floor_id, areas_on_floor in scoped.floor_areas.items():
-        member_ids = [area_group_ids[a] for a in areas_on_floor if a in area_group_ids]
-        if not member_ids:
-            continue
-        unique_id = f"{unique_id_prefix}_floor_{floor_id}"
-        entity = entity_factory(
+    def make_floor(floor_id: str, member_ids: list[str]):
+        floor_name = scoped.floor_names.get(floor_id, floor_id)
+        return entity_factory(
             hass,
-            unique_id,
+            f"{unique_id_prefix}_floor_{floor_id}",
             translation_key,
-            {"name": scoped.floor_names.get(floor_id, floor_id)},
-            get_floor_device_info(
-                entry_id, floor_id, scoped.floor_names.get(floor_id, floor_id)
-            ),
+            {"name": floor_name},
+            get_floor_device_info(entry_id, floor_id, floor_name),
             member_ids,
         )
-        entities.append(entity)
-        floor_group_ids.append(entity.entity_id)
 
-    if floor_group_ids:
-        unique_id = f"{unique_id_prefix}_global"
-        entity = entity_factory(
+    def make_global(member_ids: list[str]):
+        return entity_factory(
             hass,
-            unique_id,
+            f"{unique_id_prefix}_global",
             translation_key_global,
             None,
             get_global_device_info(entry_id),
-            floor_group_ids,
+            member_ids,
         )
-        entities.append(entity)
 
-    return entities
+    return build_scoped_groups(
+        GroupScopeConfig.from_config_entry(config_entry, domain),
+        scoped.area_entities,
+        scoped.floor_areas,
+        make_area=make_area,
+        make_floor=make_floor,
+        make_global=make_global,
+    )
 
 
 def discover_device_classes(
@@ -613,71 +811,71 @@ async def build_nested_device_class_groups(
     HA falls back to its own core per-device_class entity name combined
     with the device's own name — see binary_sensor.py's
     BinarySensorDeviceClassGroup for why that's preferred over a hand-
-    rolled placeholder string.
+    rolled placeholder string. The levels built follow the `domain` kind of
+    the group scope options (see build_scoped_groups).
     """
     entry_id = config_entry.entry_id
+    scope_config = GroupScopeConfig.from_config_entry(config_entry, domain)
     entities: list = []
 
     for device_class in discover_device_classes(hass, domain, exclusions):
         scoped = scan_domain_members(
             hass, domain=domain, device_class=device_class, exclusions=exclusions
         )
-        area_group_ids: dict[str, str] = {}
 
-        for area_id, member_ids in scoped.area_entities.items():
-            if not member_ids:
-                continue
+        def make_area(
+            area_id: str, member_ids: list[str], *, scoped=scoped, dc=device_class
+        ):
             area_device_info = get_area_device_info(
                 entry_id, area_id, scoped.area_names[area_id]
             )
             ensure_area_device_placed(hass, entry_id, area_id, area_device_info)
-            unique_id = f"{unique_id_prefix}_{device_class}_area_{area_id}"
-            entity = entity_factory(
+            return entity_factory(
                 hass,
-                unique_id,
+                f"{unique_id_prefix}_{dc}_area_{area_id}",
                 None,
                 None,
                 area_device_info,
                 member_ids,
-                device_class,
+                dc,
             )
-            entities.append(entity)
-            area_group_ids[area_id] = entity.entity_id
 
-        floor_group_ids: list[str] = []
-        for floor_id, areas_on_floor in scoped.floor_areas.items():
-            member_ids = [
-                area_group_ids[a] for a in areas_on_floor if a in area_group_ids
-            ]
-            if not member_ids:
-                continue
-            unique_id = f"{unique_id_prefix}_{device_class}_floor_{floor_id}"
-            entity = entity_factory(
+        def make_floor(
+            floor_id: str, member_ids: list[str], *, scoped=scoped, dc=device_class
+        ):
+            return entity_factory(
                 hass,
-                unique_id,
+                f"{unique_id_prefix}_{dc}_floor_{floor_id}",
                 None,
                 None,
                 get_floor_device_info(
                     entry_id, floor_id, scoped.floor_names.get(floor_id, floor_id)
                 ),
                 member_ids,
-                device_class,
+                dc,
             )
-            entities.append(entity)
-            floor_group_ids.append(entity.entity_id)
 
-        if floor_group_ids:
-            unique_id = f"{unique_id_prefix}_{device_class}_global"
-            entity = entity_factory(
+        def make_global(member_ids: list[str], *, dc=device_class):
+            return entity_factory(
                 hass,
-                unique_id,
+                f"{unique_id_prefix}_{dc}_global",
                 None,
                 None,
                 get_global_device_info(entry_id),
-                floor_group_ids,
-                device_class,
+                member_ids,
+                dc,
             )
-            entities.append(entity)
+
+        entities.extend(
+            build_scoped_groups(
+                scope_config,
+                scoped.area_entities,
+                scoped.floor_areas,
+                make_area=make_area,
+                make_floor=make_floor,
+                make_global=make_global,
+            )
+        )
 
     return entities
 
@@ -706,6 +904,25 @@ class NestedGroupMixin:
     #152's "flatline" performance issue). async_added_to_hass below
     deliberately does not call super() to avoid ever reaching that
     ancestor's version through the MRO.
+
+    Fully-offline groups (TK-188): those same HA core classes set
+    `_attr_available = False` when every member is unavailable, and HA core
+    then writes NO attributes for the entity (helpers/entity.py
+    `__async_calculate_state`, attributes merged only `if available` —
+    L1105-L1111 in 2026.4.0). The parent group then lost this group's
+    `active_entity_ids`, took it for a leaf and listed the group id instead of
+    its offline members. `available` below therefore always answers True, and
+    `_stringify_state` writes `unavailable` itself when HA core's verdict
+    (`_attr_available`, read as is) says so: the own state is unchanged, the
+    attributes are always there. For platforms without an HA core group class
+    (climate, media_player, siren, presence) `_attr_available` stays at
+    Entity's True default, so nothing changes for them.
+
+    Risks: `_stringify_state` is a single-underscore HA method — same
+    signature `(self, available: bool) -> str` and role from 2025.5.0
+    (hacs.json minimum) through 2026.9.3, guarded by
+    tests/python/test_offline_nested_groups.py. A service call on an offline
+    group is accepted and relayed to its unavailable members: net effect nil.
     """
 
     _attr_has_entity_name = True
@@ -731,9 +948,27 @@ class NestedGroupMixin:
             self._attr_translation_placeholders = translation_placeholders
         self._attr_device_info = device_info
         self.entity_id = f"{entity_id_prefix}.{unique_id}"
+        _GROUP_ENTITY_IDS.add(self.entity_id)
         self._member_entity_ids: list[str] = list(member_entity_ids)
         self._unsub_state_changed: Callable[[], None] | None = None
         self._debounce_unsub: Callable[[], None] | None = None
+
+    @property
+    def available(self) -> bool:
+        """
+        Always True so HA core always writes this group's attributes.
+
+        The real availability verdict lives in `_attr_available` and is
+        turned into the written state by `_stringify_state` — see class
+        docstring.
+        """
+        return True
+
+    def _stringify_state(self, available: bool) -> str:
+        """Write `unavailable` when HA core judged the group offline."""
+        if self._attr_available is False:
+            return STATE_UNAVAILABLE
+        return super()._stringify_state(available)
 
     def is_empty(self) -> bool:
         """Whether this group has no members (used to trigger auto-removal)."""
@@ -782,6 +1017,7 @@ class NestedGroupMixin:
 
     async def async_will_remove_from_hass(self) -> None:
         await super().async_will_remove_from_hass()
+        _GROUP_ENTITY_IDS.discard(self.entity_id)
         if self._unsub_state_changed:
             self._unsub_state_changed()
             self._unsub_state_changed = None

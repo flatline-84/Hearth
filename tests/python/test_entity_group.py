@@ -15,15 +15,19 @@ def test_mean_float_averages_with_decimal_precision():
     assert mean_float(21.5, 22.3) == 21.9
 
 
-def test_exclusion_config_from_config_entry_defaults_to_empty(mock_config_entry):
+def test_exclusion_config_from_config_entry_defaults_to_empty(
+    mock_config_entry, mock_hass
+):
     mock_config_entry.options = {}
-    exclusions = ExclusionConfig.from_config_entry(mock_config_entry)
+    exclusions = ExclusionConfig.from_config_entry(mock_config_entry, mock_hass)
     assert exclusions.excluded_domains == set()
     assert exclusions.excluded_entity_ids == set()
     assert exclusions.excluded_area_ids == set()
 
 
-def test_exclusion_config_from_config_entry_reads_excluded_targets(mock_config_entry):
+def test_exclusion_config_from_config_entry_reads_excluded_targets(
+    mock_config_entry, mock_hass
+):
     mock_config_entry.options = {
         "excluded_domains": ["climate"],
         "excluded_device_classes": ["battery"],
@@ -35,7 +39,7 @@ def test_exclusion_config_from_config_entry_reads_excluded_targets(mock_config_e
             "floor_id": ["basement"],
         },
     }
-    exclusions = ExclusionConfig.from_config_entry(mock_config_entry)
+    exclusions = ExclusionConfig.from_config_entry(mock_config_entry, mock_hass)
     assert exclusions.excluded_domains == {"climate"}
     assert exclusions.excluded_device_classes == {"battery"}
     assert exclusions.excluded_integrations == {"mqtt"}
@@ -43,6 +47,47 @@ def test_exclusion_config_from_config_entry_reads_excluded_targets(mock_config_e
     assert exclusions.excluded_device_ids == {"dev1"}
     assert exclusions.excluded_area_ids == {"garage"}
     assert exclusions.excluded_floor_ids == {"basement"}
+
+
+def test_exclusion_config_expands_excluded_labels(
+    mock_config_entry, mock_hass, monkeypatch
+):
+    """
+    An excluded label excludes whatever carries it: the labelled entity,
+    every entity of a labelled device (its temperature sensor no longer
+    feeds the room tile) and everything in a labelled room.
+    """
+    from types import SimpleNamespace
+
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    by_label = {
+        "er": {"ignore": [SimpleNamespace(entity_id="sensor.labelled")]},
+        "dr": {"ignore": [SimpleNamespace(id="dev_thermo")]},
+        "ar": {"ignore": [SimpleNamespace(id="attic")]},
+    }
+    for name, module in (("er", er), ("dr", dr), ("ar", ar)):
+        monkeypatch.setattr(module, "async_get", lambda _hass: SimpleNamespace())
+        monkeypatch.setattr(
+            module,
+            "async_entries_for_label",
+            lambda _reg, label_id, _name=name: by_label[_name].get(label_id, []),
+        )
+
+    mock_config_entry.options = {
+        "excluded_targets": {
+            "entity_id": ["light.foo"],
+            "device_id": ["dev1"],
+            "area_id": ["garage"],
+            "label_id": ["ignore", "unused"],
+        },
+    }
+    exclusions = ExclusionConfig.from_config_entry(mock_config_entry, mock_hass)
+    assert exclusions.excluded_entity_ids == {"light.foo", "sensor.labelled"}
+    assert exclusions.excluded_device_ids == {"dev1", "dev_thermo"}
+    assert exclusions.excluded_area_ids == {"garage", "attic"}
 
 
 def test_domain_is_excluded():
@@ -99,7 +144,7 @@ def test_compute_group_attributes_excludes_unavailable_members_from_active_state
     assert attrs["unavailable_count"] == 2
 
 
-def test_compute_group_attributes_missing_member_state_is_skipped_not_errored(
+def test_compute_group_attributes_missing_member_state_is_listed_unavailable(
     mock_hass, fake_states
 ):
     # No state registered for light.ghost at all (hass.states.get returns None).
@@ -108,6 +153,36 @@ def test_compute_group_attributes_missing_member_state_is_skipped_not_errored(
     )
     assert attrs["active_entity_ids"] == []
     assert attrs["total"] == 1
+    assert attrs["unavailable_entity_ids"] == ["light.ghost"]
+    assert attrs["unavailable_count"] == 1
+
+
+def test_compute_group_attributes_missing_member_mixed_with_present_ones(
+    mock_hass, fake_states
+):
+    # A ghost member among real ones is listed in member order, and leaves
+    # icon/color to the members that actually report a state.
+    mock_hass.data[DOMAIN] = {"icons": LIGHT_ICONS}
+    fake_states.set("light.a", "unavailable")
+    fake_states.set("light.c", "off")
+    attrs = compute_group_attributes(
+        mock_hass,
+        domain="light",
+        device_class=None,
+        member_entity_ids=["light.a", "light.ghost", "light.c"],
+    )
+    reference = compute_group_attributes(
+        mock_hass,
+        domain="light",
+        device_class=None,
+        member_entity_ids=["light.a", "light.c"],
+    )
+    assert attrs["total"] == 3
+    assert attrs["active_entity_ids"] == []
+    assert attrs["unavailable_entity_ids"] == ["light.a", "light.ghost"]
+    assert attrs["unavailable_count"] == 2
+    assert attrs["icon"] == reference["icon"] == "mdi:lightbulb-off"
+    assert attrs["color"] == reference["color"]
 
 
 # ---------------------------------------------------------------------------
@@ -378,3 +453,49 @@ def test_active_states_override_replaces_the_domain_table(mock_hass, fake_states
     )
     assert attrs["active_entity_ids"] == ["media_player.tv"]
     assert attrs["active_count"] == 1
+
+
+def test_missing_leaf_in_area_group_propagates_to_floor_and_global(
+    mock_hass, fake_states
+):
+    # A lamp declared in the area but absent from HA must be counted
+    # unavailable at the area, the floor and the global scope.
+    mock_hass.data[DOMAIN] = {"icons": LIGHT_ICONS}
+    fake_states.set("light.salon_1", "on")
+    area_id = "light.linus_dashboard_all_lights_area_salon"
+    floor_id = "light.linus_dashboard_all_lights_floor_ground"
+    area_members = ["light.salon_1", "light.salon_ghost"]
+
+    area = compute_group_attributes(
+        mock_hass, domain="light", device_class=None, member_entity_ids=area_members
+    )
+    set_sub_group(
+        fake_states,
+        area_id,
+        "on",
+        active_entity_ids=area["active_entity_ids"],
+        total=area["total"],
+        unavailable_entity_ids=area["unavailable_entity_ids"],
+        members=area_members,
+    )
+    floor = compute_group_attributes(
+        mock_hass, domain="light", device_class=None, member_entity_ids=[area_id]
+    )
+    set_sub_group(
+        fake_states,
+        floor_id,
+        "on",
+        active_entity_ids=floor["active_entity_ids"],
+        total=floor["total"],
+        unavailable_entity_ids=floor["unavailable_entity_ids"],
+        members=[area_id],
+    )
+    glob = compute_group_attributes(
+        mock_hass, domain="light", device_class=None, member_entity_ids=[floor_id]
+    )
+
+    for attrs in (area, floor, glob):
+        assert attrs["unavailable_entity_ids"] == ["light.salon_ghost"]
+        assert attrs["unavailable_count"] == 1
+        assert attrs["active_entity_ids"] == ["light.salon_1"]
+        assert attrs["total"] == 2
