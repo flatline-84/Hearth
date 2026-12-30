@@ -1,4 +1,5 @@
 import { Helper } from "../Helper";
+import { getCustomEntityName } from "../utils/entityName";
 import { TemplateChipConfig } from "../types/lovelace-mushroom/utils/lovelace/chip/types";
 
 import { AbstractChip } from "./AbstractChip";
@@ -55,6 +56,7 @@ class SpotifyChip extends AbstractChip {
                       {
                         type: "custom:mushroom-media-player-card",
                         entity: entityId,
+                        name: getCustomEntityName(entityId),
                         icon: "mdi:spotify",
                         icon_color: "green",
                         use_media_info: true,

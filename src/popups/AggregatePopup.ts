@@ -363,7 +363,7 @@ class AggregatePopup extends AbstractPopup {
 
     return {
       type: "history-graph",
-      entities: entity_ids.map(entity => ({ entity })),
+      entities: entity_ids.map(entity => ({ entity, name: getCustomEntityName(entity) })),
       hours_to_show: 24,
       refresh_interval: 0
     };

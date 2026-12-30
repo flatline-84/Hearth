@@ -1,4 +1,5 @@
 import { Helper } from "../Helper";
+import { getCustomEntityName } from "../utils/entityName";
 import { PopupActionConfig } from "../types/homeassistant/data/lovelace";
 import { EntityRegistryEntry } from "../types/homeassistant/data/entity_registry";
 
@@ -32,7 +33,8 @@ class PersonInformationsPopup extends AbstractPopup {
     getDefaultConfig(entity: EntityRegistryEntry): PopupActionConfig {
         const entityId = entity.entity_id;
         const entityState = Helper.getEntityState(entityId);
-        const friendlyName = entityState?.attributes?.friendly_name || entity.entity_id;
+        const customName = getCustomEntityName(entity.entity_id);
+        const friendlyName = customName || entityState?.attributes?.friendly_name || entity.entity_id;
 
         // Find related mobile device entities for this person
         const personName = entityId.replace('person.', '');
@@ -81,7 +83,8 @@ class PersonInformationsPopup extends AbstractPopup {
                                 type: "history-graph",
                                 entities: [
                                     {
-                                        entity: entityId
+                                        entity: entityId,
+                                        name: customName
                                     }
                                 ]
                             },
@@ -107,7 +110,8 @@ class PersonInformationsPopup extends AbstractPopup {
                                 type: "map",
                                 entities: [
                                     {
-                                        entity: entityId
+                                        entity: entityId,
+                                        name: customName
                                     }
                                 ],
                                 hours_to_show: 24,

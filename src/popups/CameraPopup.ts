@@ -1,4 +1,5 @@
 import { Helper } from "../Helper";
+import { getCustomEntityName } from "../utils/entityName";
 
 import { AggregatePopup, AggregatePopupConfig } from "./AggregatePopup";
 
@@ -25,6 +26,7 @@ class CameraPopup extends AggregatePopup {
     return {
       type: "picture-entity",
       entity: entity_id,
+      name: getCustomEntityName(entity_id),
       camera_view: "live",
       show_name: true,
       show_state: false

@@ -1,5 +1,5 @@
-
 import { navigateTo } from "../utils";
+import { getCustomEntityName } from "../utils/entityName";
 import { LovelaceBadgeConfig } from "../types/homeassistant/data/lovelace";
 
 import { AbstractBadge } from "./AbstractBadge";
@@ -36,7 +36,7 @@ class AlarmBadge extends AbstractBadge {
     super();
     this.#defaultConfig = {
       ...this.#defaultConfig,
-      ...{ entity: entityId },
+      ...{ entity: entityId, name: getCustomEntityName(entityId) },
       ...options,
     };
 
