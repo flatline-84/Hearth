@@ -272,6 +272,48 @@ class SecurityView {
       });
     }
 
+    // Sirens on/off: the popup's buttons are the confirmation
+    const sirenIds = Helper.getEntityIds({ domain: "siren" });
+    if (sirenIds.length > 0) {
+      const text = (key: string) => Helper.localize(`component.hearth.entity.text.security_view.state.${key}`);
+      const sirenButton = (service: "turn_on" | "turn_off", icon: string, icon_color: string) => ({
+        type: "custom:mushroom-template-card",
+        primary: text(`${service}_sirens`),
+        icon,
+        icon_color,
+        tap_action: {
+          action: "call-service",
+          service: `siren.${service}`,
+          target: { entity_id: sirenIds }
+        }
+      });
+
+      quickActionsCards.push({
+        type: "custom:mushroom-template-card",
+        primary: text("sirens"),
+        secondary: `${sirenIds.length} ${text("sirens").toLowerCase()}`,
+        icon: "mdi:bullhorn",
+        // Red while at least one is sounding
+        icon_color: `{{ 'red' if ${JSON.stringify(sirenIds)} | select('is_state', 'on') | list else 'grey' }}`,
+        tap_action: {
+          action: "fire-dom-event",
+          browser_mod: {
+            service: "browser_mod.popup",
+            data: {
+              title: text("sirens"),
+              content: {
+                type: "horizontal-stack",
+                cards: [
+                  sirenButton("turn_off", "mdi:bullhorn-outline", "green"),
+                  sirenButton("turn_on", "mdi:bullhorn", "red"),
+                ]
+              }
+            }
+          }
+        }
+      });
+    }
+
     // Alarm control (opens alarm control popup)
     if (hasAlarms) {
       quickActionsCards.push({
