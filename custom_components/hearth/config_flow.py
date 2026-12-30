@@ -18,9 +18,6 @@ from homeassistant.helpers import (
 from homeassistant.helpers import (
     entity_registry as er,
 )
-from homeassistant.helpers import (
-    label_registry as lr,
-)
 from homeassistant.helpers.selector import (
     BooleanSelector,
     ColorRGBSelector,
@@ -195,7 +192,6 @@ class HearthEditFlow(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize the options flow."""
         self._config_entry = config_entry
-        self._dashboard_config = {}  # Store temporary config during multi-step flow
         self._no_dashboards_detected = False
         # Options of the `init` step, saved together with the scene colors
         self._pending: dict[str, Any] = {}
@@ -234,16 +230,6 @@ class HearthEditFlow(config_entries.OptionsFlow):
     def _format_name(self, name: str) -> str:
         """Format a name by replacing underscores with spaces and capitalizing."""
         return name.replace("_", " ").title()
-
-    def _extract_value_from_display_string(
-        self, display_string: str, separator: str = " ("
-    ) -> str:
-        """Extract the original value from a formatted display string."""
-        if separator in display_string:
-            return display_string.split(separator, maxsplit=1)[0]
-        if " - " in display_string:
-            return display_string.split(" - ", maxsplit=1)[0]
-        return display_string
 
     async def _process_form_data(self, form_data: dict[str, Any]) -> dict[str, Any]:
         """Process form data to extract original values from display labels."""
@@ -657,18 +643,6 @@ class HearthEditFlow(config_entries.OptionsFlow):
 
         # If still not found, format the device class name
         return self._format_name(device_class)
-
-    async def _get_label_options(self) -> list[dict[str, str]]:
-        """Get label options."""
-        try:
-            label_registry = lr.async_get(self.hass)
-            return [
-                {"value": label.label_id, "label": label.name}
-                for label in label_registry.labels.values()
-            ]
-        except (AttributeError, KeyError, TypeError) as e:
-            _LOGGER.warning("Error getting labels: %s", e)
-            return []
 
     def _build_basic_config_section(
         self, current_options: dict[str, Any]

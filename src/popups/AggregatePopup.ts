@@ -81,20 +81,6 @@ export type AggregatePopupConfigWithEntities = AggregatePopupConfig & {
  */
 class AggregatePopup extends AbstractPopup {
 
-  /**
-   * Entity IDs included in this popup
-   * @private
-   */
-  #entity_ids: string[] = [];
-
-  /**
-   * Returns the entity IDs included in this popup
-   * Useful for checking if popup should be created (length > 0)
-   */
-  getEntityIds(): string[] {
-    return this.#entity_ids;
-  }
-
   getDefaultConfig(config: AggregatePopupConfig): PopupActionConfig {
     const { groupEntity, dedicatedGroupEntity, domain, scope, floor_id, area_slug, device_class } = config;
 
@@ -113,10 +99,6 @@ class AggregatePopup extends AbstractPopup {
     // For global scope, no additional filters needed (UNDISCLOSED excluded in buildIndividualCardsHierarchical)
 
     const entity_ids = Helper.getEntityIds(queryOptions);
-
-    // Store entity IDs
-    this.#entity_ids = entity_ids;
-
 
     // Create config with entity_ids for backward compatibility with methods
     const configWithEntities = { ...config, entity_ids };
@@ -713,34 +695,6 @@ class AggregatePopup extends AbstractPopup {
       tap_action: chip.tap_action,
       badges
     }];
-  }
-
-  /**
-   * Build non-clickable separator for undisclosed/unassigned entities
-   * Shows a simple heading without badge or tap action
-   *
-   * @returns Array of cards [heading only]
-   */
-  protected buildUndisclosedSeparator(): any[] {
-    // Home Assistant's own "area not found" label, in the user's language
-    const undisclosedLabel = Helper.localize("ui.card.area.area_not_found") || "Unassigned";
-
-    // Use SectionBuilder to create heading only (no badge, not clickable)
-    const { SectionBuilder } = require("../builders/SectionBuilder");
-
-    return SectionBuilder.buildSection({
-      heading: undisclosedLabel,
-      heading_style: "subtitle",
-      icon: "mdi:help-circle",
-      tap_action: undefined,  // Not clickable
-      showBadge: false,  // No badge
-      showAggregateChip: false,
-      badgeTapAction: undefined,
-      entity_ids: [],
-      domain: "",
-      device_class: undefined,
-      activeStates: []
-    });
   }
 
   /**

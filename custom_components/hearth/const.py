@@ -6,9 +6,7 @@ from pathlib import Path
 
 LOGGER: Logger = getLogger(__package__)
 
-NAME = "Hearth"
 DOMAIN = "hearth"
-ICON = "mdi:fireplace"
 
 
 def _get_version() -> str:
@@ -32,8 +30,6 @@ def is_logger_debug() -> bool:
 
     return LOGGER.isEnabledFor(logging.DEBUG)
 
-
-URL_PANEL = "hearth_panel"
 
 CONF_ALARM_ENTITY_IDS = "alarm_entity_ids"
 CONF_WEATHER_ENTITY = "weather_entity"

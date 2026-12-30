@@ -13,10 +13,6 @@
  *
  * // Preload common components during initialization
  * await ComponentRegistry.preloadCommon();
- *
- * // Check stats
- * console.log(ComponentRegistry.getStats());
- * // { cards: 8, chips: 5, views: 2, total: 15 }
  */
 
 import { Helper } from "../Helper";
@@ -25,12 +21,11 @@ import { PerformanceProfiler } from "./performanceProfiler";
 
 /**
  * Component Registry singleton class
- * Manages caching of dynamically imported Card, Chip, and View modules
+ * Manages caching of dynamically imported Card and Chip modules
  */
 class ComponentRegistry {
   private static cardModules = new Map<string, any>();
   private static chipModules = new Map<string, any>();
-  private static viewModules = new Map<string, any>();
 
   /**
    * Preload commonly used components
@@ -130,90 +125,6 @@ class ComponentRegistry {
     }
   }
 
-  /**
-   * Get view module (cached)
-   *
-   * @param className - View class name (e.g., 'HomeView')
-   * @returns Promise resolving to module or null if not found
-   */
-  static async getView(className: string): Promise<any> {
-    // Return cached module if available
-    if (this.viewModules.has(className)) {
-      return this.viewModules.get(className);
-    }
-
-    try {
-      const module = await import(`../views/${className}`);
-      this.viewModules.set(className, module);
-      return module;
-    } catch (_e) {
-      // Module doesn't exist - return null
-      return null;
-    }
-  }
-
-  /**
-   * Clear all cached modules
-   * Useful for testing or when forcing a refresh
-   */
-  static clear(): void {
-    this.cardModules.clear();
-    this.chipModules.clear();
-    this.viewModules.clear();
-  }
-
-  /**
-   * Clear specific cache type
-   *
-   * @param type - Cache type to clear ('cards', 'chips', or 'views')
-   */
-  static clearType(type: 'cards' | 'chips' | 'views'): void {
-    switch (type) {
-      case 'cards':
-        this.cardModules.clear();
-        break;
-      case 'chips':
-        this.chipModules.clear();
-        break;
-      case 'views':
-        this.viewModules.clear();
-        break;
-    }
-  }
-
-  /**
-   * Get cache statistics
-   *
-   * @returns Object with cache sizes
-   */
-  static getStats() {
-    return {
-      cards: this.cardModules.size,
-      chips: this.chipModules.size,
-      views: this.viewModules.size,
-      total: this.cardModules.size + this.chipModules.size + this.viewModules.size
-    };
-  }
-
-  /**
-   * Check if a specific component is cached
-   *
-   * @param type - Component type ('card', 'chip', or 'view')
-   * @param className - Class name to check
-   * @returns true if component is cached
-   */
-  static isCached(type: 'card' | 'chip' | 'view', className: string): boolean {
-    switch (type) {
-      case 'card':
-        return this.cardModules.has(className);
-      case 'chip':
-        return this.chipModules.has(className);
-      case 'view':
-        return this.viewModules.has(className);
-      default:
-        return false;
-    }
-  }
 }
 
 export { ComponentRegistry };

@@ -1,5 +1,3 @@
-import { HassServiceTarget } from "home-assistant-js-websocket";
-
 import { AREA_CARDS_DOMAINS, UNAVAILABLE, UNDISCLOSED } from '../variables';
 import { Helper } from "../Helper";
 import { LovelaceGridCardConfig } from "../types/homeassistant/lovelace/cards/types";
@@ -155,21 +153,6 @@ class UnavailableView {
     };
   }
 
-  /**
-   * Get a target of entity IDs for the given domain.
-   *
-   * @param {string} domain - The target domain to retrieve entity IDs from.
-   * @return {HassServiceTarget} - A target for a service call.
-   */
-  targetDomain(domain: string): HassServiceTarget {
-    return {
-      entity_id: Helper.domains[domain]?.filter(
-        entity =>
-          !entity.hidden_by
-          && !Helper.strategyOptions.card_options?.[entity.entity_id]?.hidden
-      ).map(entity => entity.entity_id),
-    };
-  }
 }
 
 export { UnavailableView };

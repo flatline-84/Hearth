@@ -61,30 +61,6 @@ class SecurityActivityCard {
     }
 
     /**
-     * Get icon for entity based on domain/device_class
-     */
-    private getEntityIcon(entityId: string): string {
-        const parts = entityId.split('.');
-        const domain = parts[0];
-
-        if (domain === 'person') return 'mdi:account';
-        if (domain === 'lock') return 'mdi:lock';
-        if (domain === 'alarm_control_panel') return 'mdi:shield';
-
-        // Get device_class for binary_sensor
-        const state = Helper.getEntityState(entityId);
-        const deviceClass = state?.attributes?.device_class;
-
-        if (deviceClass === 'door') return 'mdi:door';
-        if (deviceClass === 'window') return 'mdi:window-closed';
-        if (deviceClass === 'garage_door') return 'mdi:garage';
-        if (deviceClass === 'motion') return 'mdi:motion-sensor';
-        if (deviceClass === 'occupancy') return 'mdi:home-account';
-
-        return 'mdi:bell';
-    }
-
-    /**
      * Build Jinja2 template for recent activity display
      */
     private buildActivityTemplate(): string {

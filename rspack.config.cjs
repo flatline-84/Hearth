@@ -15,14 +15,9 @@ const createHearthConfig = () => {
     // (f"/{DOMAIN}_files/www/...") — otherwise dynamically-loaded chunks 404.
     publicPath: "/hearth_files/www/",
     defineOverlay: {
-      __HEARTH__: true,
       __VERSION__: JSON.stringify(env.version()),
     },
     isProdBuild: env.isProdBuild(),
-    latestBuild: false, // Always use legacy for compatibility
-    isStatsBuild: env.isStatsBuild(),
-    isTestBuild: env.isTestBuild(),
-    dontHash: new Set(["hearth-strategy"]),
   });
 };
 

@@ -34,13 +34,11 @@ export class CardFactory {
    *
    * @param entity - The entity to create a card for
    * @param options - Optional card configuration options
-   * @param basePath - Base import path (default: "../cards")
    * @returns Promise<LovelaceCardConfig | null> - The card config, or null if creation failed
    */
   static async createCard(
     entity: StrategyEntity,
-    options: any = {},
-    _basePath = "../cards"
+    options: any = {}
   ): Promise<LovelaceCardConfig | null> {
     try {
       const state = Helper.getEntityState(entity.entity_id);
@@ -81,7 +79,6 @@ export class CardFactory {
    * @param className - The card class name (e.g., "MiscellaneousCard", "HomeAreaCard")
    * @param options - Card configuration options
    * @param entity - Optional entity (required for most cards)
-   * @param basePath - Base import path (default: "../cards")
    * @returns Promise<LovelaceCardConfig | null> - The card config, or null if creation failed
    *
    * @example
@@ -115,31 +112,4 @@ export class CardFactory {
     }
   }
 
-  /**
-   * Create multiple cards for a list of entities.
-   *
-   * @param entities - Array of entities
-   * @param options - Card options (applied to all cards)
-   * @returns Promise<LovelaceCardConfig[]> - Array of card configs
-   *
-   * @example
-   * ```typescript
-   * const cards = await CardFactory.createCards(entities, {});
-   * ```
-   */
-  static async createCards(
-    entities: StrategyEntity[],
-    options: any = {}
-  ): Promise<LovelaceCardConfig[]> {
-    const cards: LovelaceCardConfig[] = [];
-
-    for (const entity of entities) {
-      const card = await this.createCard(entity, options);
-      if (card) {
-        cards.push(card);
-      }
-    }
-
-    return cards;
-  }
 }

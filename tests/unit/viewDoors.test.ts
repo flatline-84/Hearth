@@ -21,17 +21,6 @@ vi.mock('home-assistant-js-websocket', () => ({}));
 import { CUSTOM_VIEWS, VIEWS_ICONS } from '../../src/variables';
 import { configurationDefaults } from '../../src/configurationDefaults';
 
-/**
- * CUSTOM_VIEWS entries known to have no key in configurationDefaults.views.
- *
- * "security-details": the config declares `securityDetails` instead, so the
- * two never meet and SecurityDetailsView (abstract, protected constructor, no
- * other reference in src/) is unreachable dead code. Excluded here rather than
- * fixed, so this PR does not wire a dead view; wiring or deleting it is a
- * separate follow-up.
- */
-const KNOWN_DEAD = ['security-details'];
-
 describe('devices view doors', () => {
   it('lists "devices" in CUSTOM_VIEWS', () => {
     expect(CUSTOM_VIEWS.includes('devices')).toBe(true);
@@ -49,6 +38,6 @@ describe('devices view doors', () => {
   it('declares every CUSTOM_VIEWS entry as a configurationDefaults.views key', () => {
     const viewKeys = Object.keys(configurationDefaults.views);
     const missing = CUSTOM_VIEWS.filter(viewId => !viewKeys.includes(viewId));
-    expect(missing).toEqual(KNOWN_DEAD);
+    expect(missing).toEqual([]);
   });
 });

@@ -12,14 +12,9 @@ const createHearthDevConfig = () => {
     outputPath: paths.app_output_www,
     publicPath: "/hearth_files/www/",
     defineOverlay: {
-      __HEARTH__: true,
       __VERSION__: JSON.stringify(env.version()),
     },
     isProdBuild: false,
-    latestBuild: true, // Development uses modern only
-    isStatsBuild: false,
-    isTestBuild: false,
-    dontHash: new Set(["hearth-strategy"]),
   });
 };
 
