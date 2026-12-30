@@ -25,7 +25,8 @@ class CameraCard extends AbstractCard {
     type: "picture-entity",
     show_name: false,
     show_state: false,
-    // camera_view: "live",
+    // Not the default still image: some cameras only deliver a stream, and their card stayed empty.
+    camera_view: "live",
   };
 
   /**
