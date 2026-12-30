@@ -20,6 +20,7 @@ import { createDomainTag, parseDomainTag } from "./utils/domainTagHelper";
 import { ImageAreaCard } from "./cards/ImageAreaCard";
 import { AggregateChip } from "./chips/AggregateChip";
 import { CardFactory } from "./factories/CardFactory";
+import { nameSensorCards } from "./utils/entityName";
 import { memoize, memoizeWeak } from "./utils/memoization";
 import { PerformanceProfiler } from "./utils/performanceProfiler";
 
@@ -893,6 +894,10 @@ export async function processEntitiesForAreaOrFloorView({
                         }
                     } else {
                         entityCards = await processEntities(entities);
+                    }
+
+                    if (domain === "sensor" || domain === "binary_sensor") {
+                        entityCards = nameSensorCards(entityCards);
                     }
 
                     if (entityCards.length) {
