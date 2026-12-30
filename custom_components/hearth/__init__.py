@@ -397,11 +397,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 continue
 
         js_url = f"/{DOMAIN}_files/www/{js_file}"
-        versioned_url = f"{js_url}?v={manifest_version}"
-        await utils.init_resource(hass, versioned_url, str(manifest_version))
-        _LOGGER.debug(
-            "Registered resource: %s (version: %s)", versioned_url, manifest_version
-        )
+        await utils.init_resource(hass, js_url, str(manifest_version))
+        _LOGGER.debug("Registered resource: %s (version: %s)", js_url, manifest_version)
+
+    if (undo := utils.load_card_mod_with_frontend(hass)) is not None:
+        entry.async_on_unload(undo)
 
     # Use a unique name for the panel to avoid conflicts
     sidebar_title = "Hearth"
