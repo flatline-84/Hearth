@@ -6,6 +6,8 @@ Hearth is a Home Assistant dashboard that builds itself. It reads the floors, ar
 entities you already have and turns them into a dashboard organised by room and by kind of device. You
 don't write any YAML, and a new device shows up in the right room by itself.
 
+![The home view: clock, weather, people, house-wide chips and a card for every room](docs/images/home.png)
+
 Hearth is a fork of [Linus Dashboard](https://github.com/Thank-you-Linus/Linus-Dashboard) by
 Thank-you-Linus, which itself started from [Mushroom Strategy](https://github.com/AalianKhan/mushroom-strategy).
 It is maintained separately and installs as its own integration. If you used Linus Dashboard, read
@@ -28,6 +30,20 @@ It is maintained separately and installs as its own integration. If you used Lin
 
 Hearth never changes your areas, devices, entities or other dashboards. It adds a **Hearth** panel to
 the sidebar.
+
+## Screenshots
+
+**A room**, with its devices grouped by kind:
+
+![The living room view with lights, thermostat, media players, cover and sensors](docs/images/room.png)
+
+**Security**, with the alarm, what needs attention, quick actions and recent activity:
+
+![The security view](docs/images/security.png)
+
+**On a phone**, the same home view in one column:
+
+<img src="docs/images/phone.png" alt="The home view on a phone" width="300">
 
 ## Requirements
 
