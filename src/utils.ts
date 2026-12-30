@@ -518,7 +518,7 @@ export function getFloorName(floor: StrategyFloor): string {
  * @returns {string} - The area name.
  */
 export function getAreaName(area: StrategyArea): string {
-    return area.area_id === UNDISCLOSED ? Helper.localize("ui.card.area.area_not_found") : area.name
+    return area.area_id === UNDISCLOSED ? localizeOr("component.hearth.entity.text.common_labels.state.no_area", "No area") : area.name
 }
 
 /**

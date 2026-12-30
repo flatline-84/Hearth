@@ -1,5 +1,6 @@
 import { Helper } from "../Helper";
 import { UNDISCLOSED } from "../variables";
+import { localizeOr } from "../utils";
 import { getCustomEntityName } from "../utils/entityName";
 
 /**
@@ -267,7 +268,7 @@ export class SectionBuilder {
 
     // Add undisclosed entities at the end if any
     if (undisclosedEntities.length > 0) {
-      const undisclosedLabel = Helper.localize("ui.card.area.area_not_found") || "Unassigned";
+      const undisclosedLabel = localizeOr("component.hearth.entity.text.common_labels.state.no_area", "No area");
       cards.push({
         type: "heading",
         heading: undisclosedLabel,

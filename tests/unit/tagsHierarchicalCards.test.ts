@@ -68,7 +68,7 @@ const EXPECTED_HIERARCHY = [
   { type: 'heading', heading: 'Étage', heading_style: 'title', icon: 'mdi:floor-plan' },
   { type: 'heading', heading: 'Chambre', heading_style: 'subtitle', icon: 'mdi:bed' },
   { type: 'tile', entity: 'light.chambre_plafond' },
-  { type: 'heading', heading: 'ui.card.area.area_not_found', heading_style: 'subtitle', icon: 'mdi:help-circle' },
+  { type: 'heading', heading: 'component.hearth.entity.text.common_labels.state.no_area', heading_style: 'subtitle', icon: 'mdi:help-circle' },
   { type: 'tile', entity: 'sensor.orphan_temperature' },
 ];
 

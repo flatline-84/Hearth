@@ -30,7 +30,7 @@ vi.mock('../../src/Helper', () => ({
 
 vi.mock('home-assistant-js-websocket', () => ({}));
 
-import { getDomainTranslationKey, getViewTitle, localizeOr } from '../../src/utils';
+import { getAreaName, getDomainTranslationKey, getViewTitle, localizeOr } from '../../src/utils';
 import { buildDomainViewConfig } from '../../src/utils/domainViewConfig';
 
 const TITLE_KEY = 'component.hearth.entity.text.devices_view.name';
@@ -116,4 +116,18 @@ describe('devices view translation keys', () => {
       }
     });
   }
+});
+
+describe('name of the area holding devices without an area', () => {
+  const area = { area_id: 'undisclosed', name: 'Undisclosed' } as any;
+
+  it('is the translated label', () => {
+    mockLocalize = (key) => (key === 'component.hearth.entity.text.common_labels.state.no_area' ? 'Sans pièce' : 'other');
+    expect(getAreaName(area)).toBe('Sans pièce');
+  });
+
+  it('falls back to "No area" when the translation is missing', () => {
+    mockLocalize = () => 'translation not found';
+    expect(getAreaName(area)).toBe('No area');
+  });
 });

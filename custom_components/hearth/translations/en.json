@@ -154,6 +154,7 @@
       "common_labels": {
         "name": "Common Labels",
         "state": {
+          "no_area": "No area",
           "other_areas": "Other areas",
           "other_devices": "Other devices"
         }

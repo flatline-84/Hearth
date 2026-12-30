@@ -50,7 +50,7 @@ the sidebar.
 - Home Assistant 2025.5 or newer.
 - [HACS](https://hacs.xyz/), to install and update Hearth (recommended).
 - Areas assigned to your devices. Hearth organises the dashboard by area, and devices without one are
-  gathered in an "unassigned" area.
+  gathered under "No area".
 
 Hearth bundles the custom cards it uses (Mushroom, card-mod, Swipe Card, Stack In Card and Browser Mod's
 frontend). If you already installed one of them through HACS, Hearth uses your copy instead of loading
