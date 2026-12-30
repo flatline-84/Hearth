@@ -218,6 +218,9 @@ class HomeView {
     // Always add first section
     groupedSections.push(firstSection);
 
+    let otherAreas: { section: LovelaceGridCardConfig; areaCount: number } | undefined;
+    let longestFloor = 0;
+
     // Now process floors and areas
     for (const floor of floors) {
       // Skip excluded floors
@@ -304,31 +307,35 @@ class HomeView {
         // Add all area cards
         floorSection.cards.push(...areaCards);
 
-        // Add "add new area" card for UNDISCLOSED floor
-        if (floor.floor_id === UNDISCLOSED) {
-          floorSection.cards.push({
-            type: "custom:mushroom-template-card",
-            primary: Helper.localize("component.hearth.entity.button.add_new_area.state.on"),
-            secondary: Helper.localize("component.hearth.entity.button.add_new_area.state.off"),
-            multiline_secondary: true,
-            icon: "mdi:view-dashboard-variant",
-            fill_container: true,
-            grid_options: {
-              columns: 12,
-            },
-            tap_action: {
-              action: "navigate",
-              navigation_path: "/config/areas/dashboard",
-            },
-          } as any);
-        }
-
         // Add floor section to grouped sections
         groupedSections.push(floorSection);
+
+        if (floor.floor_id === UNDISCLOSED) otherAreas = { section: floorSection, areaCount: areaCards.length };
+        else longestFloor = Math.max(longestFloor, areaCards.length);
       }
     }
 
+    // The clock and persons are about as tall as two rows of area cards.
+    if (otherAreas && otherAreas.areaCount + 4 <= longestFloor) {
+      this.#moveUnderClockOnWideScreens(otherAreas.section, firstSection);
+    }
+
     return groupedSections;
+  }
+
+  /**
+   * Show a section's cards at the end of the first section when the view has several columns.
+   *
+   * Home Assistant places sections in rows as tall as their tallest section, so a section after a
+   * long floor starts far below the clock. On a single column it keeps its place, after the floors.
+   */
+  #moveUnderClockOnWideScreens(section: LovelaceGridCardConfig, firstSection: LovelaceGridCardConfig): void {
+    // From this width there are two columns or more, even with the sidebar open.
+    const wide = [{ condition: "screen", media_query: "(min-width: 1000px)" }];
+    const narrow = [{ condition: "screen", media_query: "(max-width: 999.98px)" }];
+
+    firstSection.cards.push(...section.cards.map(card => ({ ...card, visibility: wide })));
+    Object.assign(section, { visibility: narrow });
   }
 
   /**

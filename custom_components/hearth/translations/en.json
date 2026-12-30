@@ -119,15 +119,6 @@
     }
   },
   "entity": {
-    "button": {
-      "add_new_area": {
-        "name": "Area not found",
-        "state": {
-          "on": "Add a new area",
-          "off": "Click here to go to the areas page"
-        }
-      }
-    },
     "text": {
       "greeting": {
         "name": "Greeting",

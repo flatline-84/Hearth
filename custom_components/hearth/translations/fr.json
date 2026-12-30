@@ -119,15 +119,6 @@
     }
   },
   "entity": {
-    "button": {
-      "add_new_area": {
-        "name": "Zone non trouvée",
-        "state": {
-          "on": "Ajouter une nouvelle zone",
-          "off": "Cliquez ici pour aller à la page des zones"
-        }
-      }
-    },
     "text": {
       "greeting": {
         "name": "Salutation",
