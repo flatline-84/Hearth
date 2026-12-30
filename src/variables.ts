@@ -18,10 +18,7 @@ export const OWN_AGGREGATE_PLATFORMS: ReadonlySet<string> = new Set([
 export const UNAVAILABLE = "unavailable";
 export const UNDISCLOSED = "undisclosed";
 
-export const TOD_ORDER = ["morning", "daytime", "evening", "night"];
-
 export const LIGHT_DOMAIN = "light";
-export const LIGHT_GROUPS = ["overhead_lights", "accent_lights", "task_lights", "sleep_lights"];
 export const GROUP_DOMAINS = ["climate", "media_player", "cover"];
 export const AGGREGATE_DOMAINS = ["binary_sensor", "sensor"];
 
@@ -186,7 +183,7 @@ export const ALL_HOME_ASSISTANT_DOMAINS = [
   "proximity", "remote", "tag", "text", "time", "todo", "valve", "wake_word"
 ];
 
-export const CUSTOM_VIEWS = ["home", "security", "security-details", "tags", "devices"];
+export const CUSTOM_VIEWS = ["home", "security", "tags", "devices"];
 
 export const DOMAINS_VIEWS = [...AREA_CARDS_DOMAINS, ...DEVICE_CLASSES.binary_sensor, ...DEVICE_CLASSES.sensor];
 
@@ -280,10 +277,6 @@ export const SECURITY_EXPOSED_SENSORS = [
 ];
 export const SECURITY_EXPOSED_CHIPS = ["light", "alarm", "safety", "lock", "siren", ...DEVICE_CLASSES.cover.map(d => `cover:${d}`), ...SECURITY_EXPOSED_SENSORS];
 
-export const DEVICE_ICONS = {
-  presence_hold: 'mdi:car-brake-hold'
-};
-
 export const VIEWS_ICONS = {
   home: "mdi:home-assistant",
   security: "mdi:security",
@@ -320,58 +313,6 @@ export const STANDARD_DOMAIN_ICONS: Record<string, string> = {
   camera: "mdi:cctv",
   siren: "mdi:bullhorn",
 };
-
-export const AREA_STATE_ICONS = {
-  occupied: "mdi:account",
-  extended: "mdi:account-clock",
-  clear: "mdi:account-off",
-  bright: "mdi:brightness-2",
-  dark: "mdi:brightness-5",
-  sleep: "mdi:bed",
-};
-
-export const AREA_CONTROL_ICONS = {
-  light: "mdi:lightbulb-auto-outline",
-  climate: "mdi:thermostat-auto",
-  media_player: "mdi:auto-mode",
-};
-
-export const SENSOR_STATE_CLASS_MEASUREMENT: string[] = [
-  "temperature",
-  "humidity",
-  "pressure",
-  "illuminance",
-  "power",
-  "voltage",
-  "current",
-  "signal_strength",
-  "sound_pressure",
-  "air_quality",
-  "gas",
-  "wind_speed",
-  "frequency",
-  "speed"
-];
-
-export const SENSOR_STATE_CLASS_TOTAL: string[] = [
-  "energy",
-  "water",
-  "gas",
-  "monetary",
-  "weight",
-  "volume",
-  "duration",
-  "count"
-];
-
-export const SENSOR_STATE_CLASS_TOTAL_INCREASING: string[] = [
-  "energy",
-  "water",
-  "gas",
-  "monetary",
-  "count"
-];
-
 
 export const colorMapping: Record<string, Record<string, string | Record<number, string> | Record<string, string | Record<string, string>>>> = {
   light: { '_': { state: { on: "amber" } } },

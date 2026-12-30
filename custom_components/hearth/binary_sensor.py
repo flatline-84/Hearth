@@ -53,6 +53,7 @@ from .entity_group import (
     ensure_area_device_placed,
     resolve_floors_for_areas,
     scan_domain_members,
+    scan_members_by_device_class,
 )
 from .group_manager import PlatformGroupManager
 from .registry_cleanup import async_report_built
@@ -234,23 +235,17 @@ async def _build_presence_groups(
     hass: HomeAssistant, config_entry: ConfigEntry, exclusions: ExclusionConfig
 ) -> list[PresenceGroup]:
     """Build presence groups at area, floor and global scope (nested)."""
+    by_class = scan_members_by_device_class(
+        hass, domain="binary_sensor", exclusions=exclusions
+    )
     scans = {
-        "motion": scan_domain_members(
-            hass, domain="binary_sensor", device_class="motion", exclusions=exclusions
-        ),
-        "presence": scan_domain_members(
-            hass, domain="binary_sensor", device_class="presence", exclusions=exclusions
-        ),
-        "occupancy": scan_domain_members(
-            hass,
-            domain="binary_sensor",
-            device_class="occupancy",
-            exclusions=exclusions,
-        ),
-        "media": scan_domain_members(
-            hass, domain="media_player", device_class=None, exclusions=exclusions
-        ),
+        device_class: by_class[device_class]
+        for device_class in PRESENCE_DEVICE_CLASSES
+        if device_class in by_class
     }
+    scans["media"] = scan_domain_members(
+        hass, domain="media_player", device_class=None, exclusions=exclusions
+    )
     area_entities, area_names, area_breakdown = _merge_presence_scans(scans)
 
     entry_id = config_entry.entry_id

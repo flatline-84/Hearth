@@ -53,21 +53,6 @@ class PerformanceProfiler {
   }
 
   /**
-   * Disable performance profiling
-   */
-  static disable(): void {
-    this.enabled = false;
-    console.warn('[Perf] Performance profiling DISABLED');
-  }
-
-  /**
-   * Check if profiling is enabled
-   */
-  static isEnabled(): boolean {
-    return this.enabled;
-  }
-
-  /**
    * Start timing an operation
    *
    * @param label - Human-readable label for the operation
@@ -173,42 +158,6 @@ class PerformanceProfiler {
     console.warn(`[Perf] Total measured time: ${Math.round(total * 100) / 100}ms\n`);
   }
 
-  /**
-   * Get all raw metrics
-   * Useful for custom analysis or exporting
-   */
-  static getMetrics(): PerformanceMetric[] {
-    return [...this.metrics];
-  }
-
-  /**
-   * Get metrics by name
-   */
-  static getMetricsByName(name: string): PerformanceMetric[] {
-    return this.metrics.filter(m => m.name === name);
-  }
-
-  /**
-   * Clear all recorded metrics and active timers
-   */
-  static clear(): void {
-    this.metrics = [];
-    this.timers.clear();
-    console.warn('[Perf] Metrics cleared');
-  }
-
-  /**
-   * Export metrics as JSON string
-   * Useful for saving performance data
-   */
-  static exportJSON(): string {
-    return JSON.stringify({
-      enabled: this.enabled,
-      timestamp: Date.now(),
-      summary: this.getSummary(),
-      metrics: this.metrics
-    }, null, 2);
-  }
 }
 
 export { PerformanceProfiler };

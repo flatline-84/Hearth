@@ -25,7 +25,7 @@ only applies at that level.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -137,13 +137,35 @@ class ScopedMembers:
     """Result of scanning the registries for a domain (+ optional device_class)."""
 
     # area_id -> raw member entity_ids in that area
-    area_entities: dict[str, list[str]]
+    area_entities: dict[str, list[str]] = field(default_factory=dict)
     # area_id -> area name
-    area_names: dict[str, str]
+    area_names: dict[str, str] = field(default_factory=dict)
     # floor_id -> list of area_ids on that floor that have members
-    floor_areas: dict[str, list[str]]
+    floor_areas: dict[str, list[str]] = field(default_factory=dict)
     # floor_id -> floor name
-    floor_names: dict[str, str]
+    floor_names: dict[str, str] = field(default_factory=dict)
+
+    def add(
+        self,
+        entity_id: str,
+        area: ar.AreaEntry,
+        area_id: str,
+        floor_reg: fr.FloorRegistry,
+        exclusions: ExclusionConfig,
+    ) -> None:
+        """Add one member, with its area and floor."""
+        self.area_entities.setdefault(area_id, []).append(entity_id)
+        self.area_names[area_id] = area.name
+
+        floor_id = area.floor_id
+        if floor_id and floor_id not in exclusions.excluded_floor_ids:
+            areas_on_floor = self.floor_areas.setdefault(floor_id, [])
+            if area_id not in areas_on_floor:
+                areas_on_floor.append(area_id)
+            if floor_id not in self.floor_names:
+                floor = floor_reg.async_get_floor(floor_id)
+                if floor:
+                    self.floor_names[floor_id] = floor.name
 
 
 def _resolve_entity_area_id(
@@ -313,6 +335,9 @@ def scan_domain_members(
     entities, entities without a current state, and anything matched by the
     configured exclusions.
 
+    To group a domain by device_class, use scan_members_by_device_class: one
+    pass over the registry instead of one per device_class.
+
     With `require_state=False` (registry-based discovery, used by the numeric
     sensor aggregates so entities of late-loading integrations — MQTT,
     tuya_local, ... — that have no state yet at startup are still counted):
@@ -322,15 +347,57 @@ def scan_domain_members(
     exclusion is only applied when a state exists to inspect. The default
     (`True`) keeps the historical behaviour used by every other platform.
     """
+    floor_reg = fr.async_get(hass)
+    scoped = ScopedMembers()
+    for entity_id, entity_device_class, area_id, area in _iter_domain_members(
+        hass, domain, exclusions, require_state
+    ):
+        if device_class is None or entity_device_class == device_class:
+            scoped.add(entity_id, area, area_id, floor_reg, exclusions)
+    return scoped
+
+
+def scan_members_by_device_class(
+    hass: HomeAssistant,
+    *,
+    domain: str,
+    exclusions: ExclusionConfig,
+    require_state: bool = True,
+) -> dict[str, ScopedMembers]:
+    """
+    Members of `domain` per device_class, in a single pass over the registry.
+
+    Same rules as scan_domain_members. Only the device_classes with at least
+    one member in an area are present; entities without one are left out.
+    There is no hardcoded list: it could not cover every device_class an
+    integration might report.
+    """
+    floor_reg = fr.async_get(hass)
+    by_class: dict[str, ScopedMembers] = {}
+    for entity_id, device_class, area_id, area in _iter_domain_members(
+        hass, domain, exclusions, require_state
+    ):
+        if device_class:
+            by_class.setdefault(device_class, ScopedMembers()).add(
+                entity_id, area, area_id, floor_reg, exclusions
+            )
+    return by_class
+
+
+def _iter_domain_members(
+    hass: HomeAssistant,
+    domain: str,
+    exclusions: ExclusionConfig,
+    require_state: bool,
+) -> Iterator[tuple[str, str | None, str, ar.AreaEntry]]:
+    """
+    Yield (entity_id, device_class, area_id, area) for each member of `domain`.
+
+    The rules are those of scan_domain_members' docstring.
+    """
     entity_reg = er.async_get(hass)
     device_reg = dr.async_get(hass)
     area_reg = ar.async_get(hass)
-    floor_reg = fr.async_get(hass)
-
-    area_entities: dict[str, list[str]] = {}
-    area_names: dict[str, str] = {}
-    floor_areas: dict[str, list[str]] = {}
-    floor_names: dict[str, str] = {}
 
     for entity_entry in entity_reg.entities.values():
         if entity_entry.domain != domain:
@@ -374,8 +441,6 @@ def scan_domain_members(
                 or entity_entry.original_device_class
                 or (state_obj.attributes.get("device_class") if state_obj else None)
             )
-        if device_class is not None and entity_device_class != device_class:
-            continue
         if (
             entity_device_class
             and entity_device_class in exclusions.excluded_device_classes
@@ -390,25 +455,7 @@ def scan_domain_members(
         if not area:
             continue
 
-        area_entities.setdefault(area_id, []).append(entity_id)
-        area_names[area_id] = area.name
-
-        floor_id = area.floor_id
-        if floor_id and floor_id not in exclusions.excluded_floor_ids:
-            areas_on_floor = floor_areas.setdefault(floor_id, [])
-            if area_id not in areas_on_floor:
-                areas_on_floor.append(area_id)
-            if floor_id not in floor_names:
-                floor = floor_reg.async_get_floor(floor_id)
-                if floor:
-                    floor_names[floor_id] = floor.name
-
-    return ScopedMembers(
-        area_entities=area_entities,
-        area_names=area_names,
-        floor_areas=floor_areas,
-        floor_names=floor_names,
-    )
+        yield entity_id, entity_device_class, area_id, area
 
 
 def resolve_floors_for_areas(
@@ -751,38 +798,6 @@ async def build_nested_domain_groups(
     )
 
 
-def discover_device_classes(
-    hass: HomeAssistant, domain: str, exclusions: ExclusionConfig
-) -> set[str]:
-    """
-    Find every device_class actually present among `domain`'s entities.
-
-    Used to build one set of area/floor/global groups per device_class
-    without a hardcoded list — a fixed list can't cover every device_class
-    an integration might report, and silently ignoring unlisted ones is
-    exactly the shape of bug this replaces (cover's gate/garage groups
-    never existed at all until device_class discovery was generalized
-    beyond binary_sensor).
-    """
-    entity_reg = er.async_get(hass)
-    device_classes: set[str] = set()
-    for entity_entry in entity_reg.entities.values():
-        if entity_entry.domain != domain or entity_entry.platform == DOMAIN:
-            continue
-        if not is_aggregatable_entry(entity_entry):
-            continue
-        state_obj = hass.states.get(entity_entry.entity_id)
-        if not state_obj:
-            continue
-        device_class = state_obj.attributes.get("device_class")
-        if not device_class:
-            continue
-        if device_class in exclusions.excluded_device_classes:
-            continue
-        device_classes.add(device_class)
-    return device_classes
-
-
 # Entity factory signature for build_nested_device_class_groups: like
 # EntityFactory above, but with a trailing device_class argument.
 DeviceClassEntityFactory = Callable[
@@ -818,10 +833,9 @@ async def build_nested_device_class_groups(
     scope_config = GroupScopeConfig.from_config_entry(config_entry, domain)
     entities: list = []
 
-    for device_class in discover_device_classes(hass, domain, exclusions):
-        scoped = scan_domain_members(
-            hass, domain=domain, device_class=device_class, exclusions=exclusions
-        )
+    for device_class, scoped in scan_members_by_device_class(
+        hass, domain=domain, exclusions=exclusions
+    ).items():
 
         def make_area(
             area_id: str, member_ids: list[str], *, scoped=scoped, dc=device_class
@@ -969,10 +983,6 @@ class NestedGroupMixin:
         if self._attr_available is False:
             return STATE_UNAVAILABLE
         return super()._stringify_state(available)
-
-    def is_empty(self) -> bool:
-        """Whether this group has no members (used to trigger auto-removal)."""
-        return len(self._member_entity_ids) == 0
 
     async def async_update_members(self, member_entity_ids: list[str]) -> None:
         """Replace the member list and recompute state (dynamic refresh)."""

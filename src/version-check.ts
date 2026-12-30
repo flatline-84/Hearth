@@ -63,26 +63,22 @@ async function checkVersion(backendVersion: string, hass: any): Promise<void> {
 
 /**
  * Initialize version checking
- * Called when Hearth strategy loads
+ * Called each time the dashboard is generated
+ *
+ * @param hass - The Home Assistant object
+ * @param loadedVersion - The backend version, when its config was loaded just now. Without it the
+ *   backend is asked again: it may have been updated since this page loaded.
  */
-export async function initVersionCheck(hass: any): Promise<void> {
+export async function initVersionCheck(hass: any, loadedVersion?: string): Promise<void> {
     try {
-        // Fetch backend version from WebSocket
-        const config = await hass.callWS({
-            type: "hearth/get_config",
-        });
-
-        const backendVersion = config?.version;
+        const backendVersion = loadedVersion ?? (await hass.callWS({ type: "hearth/get_config" }))?.version;
 
         if (!backendVersion) {
             console.warn("[Hearth] Backend version not available in config");
             return;
         }
 
-        // Check version and show notification if mismatch
         await checkVersion(backendVersion, hass);
-
-        // Version check completed
     } catch (error) {
         console.error("[Hearth] Version check failed:", error);
     }
@@ -91,7 +87,7 @@ export async function initVersionCheck(hass: any): Promise<void> {
 /**
  * Reset version notification flag (useful after disconnection)
  */
-export function resetVersionNotification(): void {
+function resetVersionNotification(): void {
     versionNotificationPending = false;
     // Version notification flag reset
 }

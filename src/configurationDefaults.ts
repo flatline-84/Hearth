@@ -173,9 +173,6 @@ export const configurationDefaults: StrategyDefaults = {
     binary_sensor: {
       hidden: false,
     },
-    securityDetails: {
-      hidden: false,
-    },
     battery: {
       hidden: false,
     },

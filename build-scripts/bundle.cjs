@@ -1,10 +1,7 @@
-const path = require('path');
-const { existsSync } = require('fs');
 const { rspack } = require('@rspack/core');
 
 const isProdBuild = () => process.env.NODE_ENV === 'production' || isStatsBuild();
 const isStatsBuild = () => process.env.STATS === '1' || process.env.STATS?.toLowerCase() === 'true';
-const isDevBuild = () => !isProdBuild();
 
 // Simplified bundle configuration
 const createBundleConfig = ({
@@ -14,13 +11,8 @@ const createBundleConfig = ({
   publicPath = '/',
   defineOverlay = {},
   isProdBuild: prodBuild,
-  latestBuild = true,
-  isStatsBuild: statsBuild,
-  isTestBuild = false,
-  dontHash = new Set(),
 }) => {
   const prodMode = prodBuild ?? isProdBuild();
-  const statsMode = statsBuild ?? isStatsBuild();
 
   return {
     name: name,
@@ -89,8 +81,6 @@ const createBundleConfig = ({
 
     plugins: [
       new rspack.DefinePlugin({
-        __DEV__: !prodMode,
-        __VERSION__: JSON.stringify('1.2.4'),
         'process.env.NODE_ENV': JSON.stringify(prodMode ? 'production' : 'development'),
         ...defineOverlay,
       }),
@@ -104,9 +94,4 @@ const createBundleConfig = ({
   };
 };
 
-module.exports = {
-  createBundleConfig,
-  isProdBuild,
-  isStatsBuild,
-  isDevBuild,
-};
+module.exports = { createBundleConfig };

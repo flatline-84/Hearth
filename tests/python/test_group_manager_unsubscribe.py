@@ -7,17 +7,13 @@ unknown job listener" at ERROR) once the listener already removed itself.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from unittest.mock import MagicMock
 
 import pytest
 
 from custom_components.hearth import group_manager
-from custom_components.hearth.group_manager import (
-    GroupManager,
-    PlatformGroupManager,
-)
+from custom_components.hearth.group_manager import PlatformGroupManager
 
 
 class _FakeBus:
@@ -77,17 +73,3 @@ def test_platform_manager_unsub_before_started_removes_listener(bus_hass):
         unsub()
 
     assert bus_hass.bus.once == []
-
-
-def test_group_manager_cleanup_after_started_is_silent(bus_hass, caplog):
-    async def refresh() -> None:
-        return None
-
-    manager = GroupManager(bus_hass, refresh, monitored_domains=["light"])
-    asyncio.run(manager.async_setup())
-
-    bus_hass.bus.fire_started()
-    with caplog.at_level(logging.ERROR):
-        manager.cleanup()
-
-    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]

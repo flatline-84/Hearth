@@ -144,18 +144,6 @@ describe('EntityResolver', () => {
 
       expect(resolver.resolveAllLights(SLUG).entity_id).toBeNull();
     });
-
-    it('leaves floor-scope resolution on the raw floor_id', () => {
-      const resolver = new EntityResolver(makeHass({
-        'light.hearth_all_lights_floor_rez_de_chaussee': { state: 'on' },
-        'binary_sensor.hearth_presence_detection_floor_rez_de_chaussee': { state: 'on' },
-      }));
-
-      expect(resolver.resolveAllLightsForFloor('rez_de_chaussee').entity_id)
-        .toBe('light.hearth_all_lights_floor_rez_de_chaussee');
-      expect(resolver.resolvePresenceSensorForFloor('rez_de_chaussee').entity_id)
-        .toBe('binary_sensor.hearth_presence_detection_floor_rez_de_chaussee');
-    });
   });
 
 });

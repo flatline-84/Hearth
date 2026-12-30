@@ -138,13 +138,6 @@
           "night": "Bonne nuit,"
         }
       },
-      "reload_cache": {
-        "name": "Recharger le cache",
-        "state": {
-          "restart": "Vider le cache",
-          "confirm": "Êtes-vous sûr de vouloir vider le cache et recharger la page ?"
-        }
-      },
       "settings_popup": {
         "name": "Centre de contrôle",
         "state": {
@@ -206,73 +199,6 @@
           "add_entity_button": "Ajouter une entité",
           "manage_area_entities": "Gérer les entités de cette pièce",
           "auto_detection_criteria": "ℹ️ **Détection automatique**\n\nLes entités apparaissent ici si elles sont assignées à cette pièce ET :\n✅ Capteurs binaires avec `device_class` = motion, occupancy ou presence\n✅ Lecteurs multimédias (media_player)\n\n**Pour ajouter des capteurs :**\n1. Cliquez sur le bouton ci-dessous pour ouvrir les paramètres d'entités\n2. Assignez vos capteurs à cette pièce\n3. Configurez le `device_class` si nécessaire\n4. **Cliquez sur le badge de rafraîchissement (🔄) en haut** pour mettre à jour la liste"
-        }
-      },
-      "lights_group_popup": {
-        "name": "Groupe de lumières",
-        "state": {
-          "title": "Lumières",
-          "individual_controls": "Contrôles individuels"
-        }
-      },
-      "covers_group_popup": {
-        "name": "Groupe de volets",
-        "state": {
-          "title": "Volets",
-          "individual_controls": "Contrôles individuels"
-        }
-      },
-      "fans_group_popup": {
-        "name": "Groupe de ventilateurs",
-        "state": {
-          "title": "Ventilateurs",
-          "individual_controls": "Contrôles individuels"
-        }
-      },
-      "switches_group_popup": {
-        "name": "Groupe d'interrupteurs",
-        "state": {
-          "title": "Interrupteurs",
-          "individual_controls": "Contrôles individuels"
-        }
-      },
-      "climates_group_popup": {
-        "name": "Groupe de climatisation",
-        "state": {
-          "title": "Contrôle climatique",
-          "individual_controls": "Contrôles individuels"
-        }
-      },
-      "media_players_group_popup": {
-        "name": "Groupe de lecteurs multimédia",
-        "state": {
-          "title": "Lecteurs multimédia",
-          "individual_controls": "Contrôles individuels"
-        }
-      },
-      "smart_control": {
-        "name": "Contrôle intelligent",
-        "state": {
-          "state_on": "allumé(s)",
-          "state_off": "éteint(s)",
-          "title_light": "Toutes les lumières",
-          "title_switch": "Tous les interrupteurs",
-          "title_fan": "Tous les ventilateurs",
-          "title_media_player": "Tous les lecteurs multimédia",
-          "title_cover": "Tous les volets",
-          "title_climate": "Tous les appareils climatiques",
-          "action_on_light": "Tout allumer",
-          "action_on_switch": "Tout allumer",
-          "action_on_fan": "Tout allumer",
-          "action_on_media_player": "Tout lire",
-          "action_on_cover": "Tout ouvrir",
-          "action_on_climate": "Tout allumer",
-          "action_off_light": "Tout éteindre",
-          "action_off_switch": "Tout éteindre",
-          "action_off_fan": "Tout éteindre",
-          "action_off_media_player": "Tout mettre en pause",
-          "action_off_cover": "Tout fermer",
-          "action_off_climate": "Tout éteindre"
         }
       },
       "aggregate_popup": {

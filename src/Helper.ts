@@ -309,47 +309,6 @@ class Helper {
   }
 
   /**
-   * Get the floor sort index for an entity.
-   *
-   * @param {string} entity_id - The entity ID
-   * @returns {number} - Floor index in orderedFloors, or 999 if not found/UNDISCLOSED
-   * @static
-   */
-  static getEntityFloorIndex(entity_id: string): number {
-    const entity = this.entities[entity_id];
-    if (!entity || !entity.floor_id || entity.floor_id === UNDISCLOSED) {
-      return 999;
-    }
-
-    const floorIndex = this.orderedFloors.findIndex(floor => floor.floor_id === entity.floor_id);
-    return floorIndex >= 0 ? floorIndex : 999;
-  }
-
-  /**
-   * Get the area sort index for an entity.
-   *
-   * @param {string} entity_id - The entity ID
-   * @returns {number} - Area index in orderedAreas, or 999 if not found/UNDISCLOSED
-   * @static
-   */
-  static getEntityAreaIndex(entity_id: string): number {
-    const entity = this.entities[entity_id];
-    if (!entity || !entity.area_id) {
-      return 999;
-    }
-
-    // O(1) lookup via pre-built index
-    const areaSlug = this.getAreaSlugById(entity.area_id);
-
-    if (!areaSlug || areaSlug === UNDISCLOSED) {
-      return 999;
-    }
-
-    const areaIndex = this.orderedAreas.findIndex(area => area.slug === areaSlug);
-    return areaIndex >= 0 ? areaIndex : 999;
-  }
-
-  /**
    * Sort entities by floor, then by area, then alphabetically by friendly name.
    *
    * Multi-tier sorting:
@@ -593,12 +552,6 @@ class Helper {
   }
 
   /**
-   * Get the hearth_config from Home Assistant's frontend.
-   *
-   * @returns {HearthConfig}
-   * @static
-   */
-  /**
    * A declared area sensor (temperature, humidity) that this user may see:
    * set, and not hidden from a non-admin user.
    */
@@ -613,6 +566,12 @@ class Helper {
     return this.#areasWithHiddenCamera.has(areaId);
   }
 
+  /**
+   * Get the hearth_config from Home Assistant's frontend.
+   *
+   * @returns {HearthConfig}
+   * @static
+   */
   static get hearth_config(): HearthConfig {
     return this.#hearth_config;
   }
@@ -1160,82 +1119,10 @@ class Helper {
         console.warn('[Hearth] Registries refreshed successfully');
       }
 
-      // Fire custom event to notify dashboard components
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('hearth-refreshed', {
-          detail: { timestamp: Date.now() }
-        }));
-      }
-
     } catch (error) {
       this.logError('Failed to refresh registries', error);
       throw error;
     }
-  }
-
-  /**
-   * Get a template string to define the number of a given domain's entities with a certain state.
-   *
-   * @param {object} options The options object containing the parameters.
-   * @param {string} options.domain The domain of the entities.
-   * @param {string} options.operator The Comparison operator between state and value.
-   * @param {string | string[]} options.value The value to which the state is compared against.
-   * @param {string | string[]} [options.area_slug] The area slug(s) to filter entities by.
-   * @param {string | string[]} [options.device_class] The device class of the entities.
-   * @param {boolean} [options.allowUnavailable] Whether to allow unavailable states.
-   * @param {string} [options.prefix] The prefix to add to the result.
-   *
-   * @return {string} The template string.
-   * @static
-   */
-  static getCountTemplate({
-    domain,
-    operator,
-    value,
-    area_slug,
-    device_class,
-    allowUnavailable,
-    prefix
-  }: {
-    domain: string;
-    operator: string;
-    value: string | string[];
-    area_slug?: string | string[];
-    device_class?: string;
-    allowUnavailable?: boolean;
-    prefix?: string;
-  }): string {
-
-    if (!this.isInitialized()) {
-      console.warn("Helper class should be initialized before calling this method!");
-    }
-
-    const entitiesId = this.getEntityIds({
-      domain,
-      ...(device_class && { device_class }),
-      ...(area_slug && { area_slug })
-    });
-    const states = this.getStateStrings(entitiesId);
-
-    const formattedValue = Array.isArray(value) ? JSON.stringify(value).replaceAll('"', "'") : `'${value}'`;
-
-    return `{% set entities = [${states}] | reject('none') | list %}{% set count = entities ${allowUnavailable ? "" : "| selectattr('state', 'ne', 'unknown') | selectattr('state', 'ne', 'unavailable')"}| selectattr('state','${operator}',${formattedValue}) | list | count %}{% if count > 0 %}{{ '${prefix ?? ""}' ~ count }}{% else %}{% endif %}`;
-  }
-
-  /**
-   * Generates a Jinja2 template string to filter and transform a list of sensor entities.
-   *
-   * This function constructs a Jinja2 template string that filters the provided list of entities
-   * based on their state and attributes, specifically targeting entities with a defined device class
-   * that matches the provided `device_class` parameter. The resulting template string can be used
-   * to extract and convert the states of the matching entities to a list of floating-point numbers.
-   *
-   * @param entities - An array of entity IDs to be filtered and transformed.
-   * @param device_class - The device class to filter the entities by.
-   * @returns A Jinja2 template string that filters and transforms the entities.
-   */
-  static getSensorEntities(entities: string[], device_class: string): string {
-    return `[${entities}] | selectattr('state', 'ne', 'unknown') | selectattr('state', 'ne', 'unavailable') | selectattr('attributes', 'defined') | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', '${device_class}') | map(attribute='state') | map('float') | list`
   }
 
   /**
@@ -1348,27 +1235,6 @@ class Helper {
       // If domain is not specified, return all entities in the area
       return area.entities.map(entity_id => this.#entities[entity_id]).filter(Boolean) as StrategyEntity[];
     }
-  }
-
-  /**
-   * Get state entities, filtered by area and domain.
-   *
-   * The result excludes hidden and disabled entities.
-   *
-   * @param {StrategyArea} area Area entity.
-   * @param {string} domain Domain of the entity-id.
-   *
-   * @return {HassEntity[]} Array of state entities.
-   */
-  static getStateEntities(area: StrategyArea, domain: string): HassEntity[] {
-    if (!this.isInitialized()) {
-      console.warn("Helper class should be initialized before calling this method!");
-    }
-
-    // Get states whose entity-id starts with the given string.
-    const stateEntities = this.#areas[area.slug]?.domains?.[domain]?.map(entity_id => this.#hassStates[entity_id]).filter(Boolean) as HassEntity[];
-
-    return stateEntities ?? [];
   }
 
   /**
@@ -1514,48 +1380,6 @@ class Helper {
    */
   static localize(translationKey: string): string {
     return this.#hassLocalize(translationKey) ?? TRANSLATION_NOT_FOUND;
-  }
-
-  /**
-   * Get state strings (Jinja2 templates) for entities.
-   *
-   * @param {object} options The options object containing the parameters.
-   * @param {string} options.domain The domain of the entities.
-   * @param {string} [options.device_class] The device class of the entities.
-   * @param {string | string[]} [options.area_slug] The area slug(s) to filter entities by.
-   * @param {string} [options.floor_id] The floor ID to filter entities by (gets all areas on that floor).
-   * @param {boolean} [options.aggregate] Leave out diagnostic/config sensors and binary_sensors (battery excepted), as aggregates must.
-   *
-   * @return {string[]} An array of Jinja2 state template strings.
-   * @static
-   */
-  static getStates({ domain, device_class, area_slug, floor_id, aggregate }: { domain: string, device_class?: string, area_slug?: string | string[], floor_id?: string, aggregate?: boolean }): string[] {
-    // Handle floor_id resolution
-    if (floor_id) {
-      const areaSlugs = this.#resolveFloorToAreas(floor_id, 'getStates');
-      if (areaSlugs === null) return [];
-
-      const stateStrings = this.getStates({
-        domain,
-        device_class,
-        area_slug: areaSlugs,
-        aggregate
-      });
-
-      if (this.debug) {
-        console.warn(`[Helper.getStates] Found ${stateStrings.length} state strings for floor "${floor_id}"`);
-      }
-      return stateStrings;
-    }
-
-    // Delegate to core logic with Jinja template transformer
-    return this.#getEntitiesCore({
-      domain,
-      device_class,
-      area_slug,
-      aggregate,
-      transformer: (id) => `states['${id}']`  // Jinja wrapper
-    });
   }
 
   /**
@@ -1829,48 +1653,6 @@ class Helper {
     // Removed now().strftime() trick — it forced ALL template cards to re-evaluate every minute.
     // The template still updates on state changes (which update last_changed).
     return `{% set entities = [${states}] | reject('none') | list %}{% set valid = entities | selectattr('state', 'ne', 'unknown') | selectattr('state', 'ne', 'unavailable') | list %}{% if valid %}{{ relative_time(valid | map(attribute='last_changed') | max) }}{% endif %}`;
-  }
-
-  static getLastChangedEntityIdTemplate({ domain, device_class, area_slug }: { domain: string, device_class?: string, area_slug?: string | string[] }): string {
-
-    const states = this.getStateStrings(this.getEntityIds({
-      domain,
-      ...(device_class && { device_class }),
-      ...(area_slug && { area_slug })
-    }));
-
-    return `{% set entities = [${states}] | reject('none') | list %}{{ entities | selectattr('state', 'ne', 'unknown') | selectattr('state', 'ne', 'unavailable') | sort(attribute='last_changed', reverse=True) | first }}`;
-  }
-  static getFromDomainState({ domain, device_class, operator = 'eq', value, ifReturn, elseReturn, area_slug, allowUnavailable }: { domain: string, device_class?: string, operator?: string, value?: string | string[], ifReturn?: string, elseReturn?: string, area_slug?: string | string[], allowUnavailable?: boolean }): string {
-
-    if (!this.isInitialized()) {
-      console.warn("Helper class should be initialized before calling this method!");
-    }
-
-    const states = this.getStateStrings(this.getEntityIds({
-      domain,
-      ...(device_class && { device_class }),
-      ...(area_slug && { area_slug })
-    }));
-
-    const domainColors = colorMapping[domain] || {};
-    let defaultColor = "grey";
-
-    if (device_class && domainColors[device_class] && typeof domainColors[device_class] === "object") {
-      const thresholds = domainColors[device_class] as Record<number, string>;
-      const thresholdKeys = Object.keys(thresholds).map(Number).sort((a, b) => b - a);
-      const matchingThreshold = thresholdKeys.find(threshold => Number(value) >= threshold);
-      defaultColor = matchingThreshold !== undefined ? (thresholds[matchingThreshold] ?? "grey") : "grey";
-    } else {
-      const colorValue = domainColors[device_class as string];
-      defaultColor = typeof colorValue === "string" ? colorValue : (typeof domainColors.default === "string" ? domainColors.default : "grey");
-    }
-
-    ifReturn = ifReturn ?? defaultColor;
-
-    const formattedValue = Array.isArray(value) ? JSON.stringify(value).replaceAll('"', "'") : `'${value ?? 'on'}'`;
-
-    return `{% set entities = [${states}] | reject('none') | list %}{{ '${ifReturn}' if entities ${allowUnavailable ? "" : "| selectattr('state', 'ne', 'unknown') | selectattr('state', 'ne', 'unavailable')"}| selectattr('state','${operator}', ${formattedValue}) | list | count > 0 else '${elseReturn ?? 'grey'}' }}`;
   }
 
   /**
@@ -2181,18 +1963,6 @@ class Helper {
   static isAreaExcluded(area_id: string | undefined): boolean {
     if (!area_id) return false;
     return this.#excludedAreaIds.has(area_id);
-  }
-
-  /**
-   * Check if an entity is excluded based on configuration.
-   * Uses pre-built Set for O(1) lookup.
-   * 
-   * @param entity_id - The entity ID to check
-   * @returns true if the entity should be excluded, false otherwise
-   */
-  static isEntityExcluded(entity_id: string | undefined): boolean {
-    if (!entity_id) return false;
-    return this.#excludedEntityIds.has(entity_id);
   }
 
   /**

@@ -56,9 +56,6 @@ vi.mock('../../src/chips/AggregateChip', () => ({
 vi.mock('../../src/chips/ConditionalChip', () => ({
   ConditionalChip: class { getChip() { return { type: 'conditional-chip' }; } },
 }));
-vi.mock('../../src/chips/ControlChip', () => ({
-  ControlChip: class { getChip() { return { type: 'template' }; } },
-}));
 vi.mock('../../src/utils', () => ({
   getAreaName: (area: any) => area.name,
 }));

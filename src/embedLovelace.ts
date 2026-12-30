@@ -239,12 +239,3 @@ export async function processEmbeddedViews(
     return processedCards;
 }
 
-/**
- * Check if a card configuration is an embed view card.
- * 
- * @param card - Card configuration to check
- * @returns True if the card is an embed view card
- */
-export function isEmbedViewCard(card: LovelaceCardConfig): card is EmbedViewCardConfig {
-    return card.type === "hearth.embed_view";
-}

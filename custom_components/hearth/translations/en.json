@@ -138,13 +138,6 @@
           "night": "Good night,"
         }
       },
-      "reload_cache": {
-        "name": "Reload Cache",
-        "state": {
-          "restart": "Clear cache",
-          "confirm": "Are you sure you want to clear the cache and reload the page?"
-        }
-      },
       "settings_popup": {
         "name": "Control center",
         "state": {
@@ -206,73 +199,6 @@
           "add_entity_button": "Add Entity",
           "manage_area_entities": "Manage area entities",
           "auto_detection_criteria": "ℹ️ **Auto-detection**\n\nEntities appear here if they are assigned to this area AND:\n✅ Binary sensors with `device_class` = motion, occupancy, or presence\n✅ Media players\n\n**To add sensors:**\n1. Click the button below to open entity settings\n2. Assign your sensors to this area\n3. Configure the `device_class` if needed\n4. **Click the refresh badge (🔄) at the top** to update the list"
-        }
-      },
-      "lights_group_popup": {
-        "name": "Lights Group",
-        "state": {
-          "title": "Lights",
-          "individual_controls": "Individual Controls"
-        }
-      },
-      "covers_group_popup": {
-        "name": "Covers Group",
-        "state": {
-          "title": "Covers",
-          "individual_controls": "Individual Controls"
-        }
-      },
-      "fans_group_popup": {
-        "name": "Fans Group",
-        "state": {
-          "title": "Fans",
-          "individual_controls": "Individual Controls"
-        }
-      },
-      "switches_group_popup": {
-        "name": "Switches Group",
-        "state": {
-          "title": "Switches",
-          "individual_controls": "Individual Controls"
-        }
-      },
-      "climates_group_popup": {
-        "name": "Climates Group",
-        "state": {
-          "title": "Climate Control",
-          "individual_controls": "Individual Controls"
-        }
-      },
-      "media_players_group_popup": {
-        "name": "Media Players Group",
-        "state": {
-          "title": "Media Players",
-          "individual_controls": "Individual Controls"
-        }
-      },
-      "smart_control": {
-        "name": "Smart Control",
-        "state": {
-          "state_on": "on",
-          "state_off": "off",
-          "title_light": "All Lights",
-          "title_switch": "All Switches",
-          "title_fan": "All Fans",
-          "title_media_player": "All Media Players",
-          "title_cover": "All Covers",
-          "title_climate": "All Climate Devices",
-          "action_on_light": "Turn All On",
-          "action_on_switch": "Turn All On",
-          "action_on_fan": "Turn All On",
-          "action_on_media_player": "Play All",
-          "action_on_cover": "Open All",
-          "action_on_climate": "Turn All On",
-          "action_off_light": "Turn All Off",
-          "action_off_switch": "Turn All Off",
-          "action_off_fan": "Turn All Off",
-          "action_off_media_player": "Pause All",
-          "action_off_cover": "Close All",
-          "action_off_climate": "Turn All Off"
         }
       },
       "aggregate_popup": {

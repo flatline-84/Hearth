@@ -45,21 +45,11 @@ export class EntityResolver {
     return this.existing(`binary_sensor.hearth_presence_detection_area_${area_id}`);
   }
 
-  /** The presence group of a floor: binary_sensor.hearth_presence_detection_floor_{floor_id}. */
-  resolvePresenceSensorForFloor(floor_slug: string): EntityResolution {
-    return this.existing(`binary_sensor.hearth_presence_detection_floor_${floor_slug}`);
-  }
-
   /** The all-lights group of an area: light.hearth_all_lights_area_{area_id}. */
   resolveAllLights(area_slug: string): EntityResolution {
     const area_id = this.areaKey(area_slug);
     if (!area_id) return { entity_id: null, source: "native" };
     return this.existing(`light.hearth_all_lights_area_${area_id}`);
-  }
-
-  /** The all-lights group of a floor: light.hearth_all_lights_floor_{floor_id}. */
-  resolveAllLightsForFloor(floor_slug: string): EntityResolution {
-    return this.existing(`light.hearth_all_lights_floor_${floor_slug}`);
   }
 
   /**

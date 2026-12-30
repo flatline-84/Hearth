@@ -20,7 +20,7 @@ MEMBERS = [
 
 def make_sensor(mock_hass, mock_config_entry, tracked_entity_ids):
     return HearthAggregateSensor(
-        mock_hass, "binary_sensor", None, None, tracked_entity_ids, mock_config_entry
+        mock_hass, "binary_sensor", None, tracked_entity_ids, mock_config_entry
     )
 
 
