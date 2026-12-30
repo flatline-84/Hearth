@@ -40,4 +40,6 @@ export interface HearthConfig {
     hidden_entity_ids?: string[];
     show_all_devices?: boolean;
     debug?: boolean;
+    /** Version of the backend, compared with the frontend's (see version-check.ts) */
+    version?: string;
 }

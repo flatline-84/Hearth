@@ -11,7 +11,6 @@ import {
     VIEW_TITLE_FALLBACKS,
 } from "./variables";
 import { LovelaceChipConfig } from "./types/lovelace-mushroom/utils/lovelace/chip/types";
-import { chips } from "./types/strategy/chips";
 import { ControllerCard } from "./cards/ControllerCard";
 import { GroupedCard } from "./cards/GroupedCard";
 import { LovelaceGridCardConfig } from "./types/homeassistant/lovelace/cards/types";
@@ -20,7 +19,6 @@ import { EntityCardConfig } from "./types/lovelace-mushroom/cards/entity-card-co
 import { createDomainTag, parseDomainTag } from "./utils/domainTagHelper";
 import { ImageAreaCard } from "./cards/ImageAreaCard";
 import { AggregateChip } from "./chips/AggregateChip";
-import { AggregateCard } from "./cards/AggregateCard";
 import { CardFactory } from "./factories/CardFactory";
 import { memoize, memoizeWeak } from "./utils/memoization";
 import { PerformanceProfiler } from "./utils/performanceProfiler";
@@ -60,23 +58,6 @@ export function isAggregatableEntity(
 }
 
 /**
- * Groups the elements of an array based on a provided function
- * @param {T[]} array - The array to group
- * @param {(item: T) => K} fn - The function to determine the group key for each element
- * @returns {Record<K, T[]>} - An object where the keys are the group identifiers and the values are arrays of grouped elements
- */
-export const groupBy = memoize(function groupBy<T, K extends string | number | symbol>(array: T[], fn: (item: T) => K): Record<K, T[]> {
-    return array.reduce((result, item) => {
-        const key = fn(item);
-        if (!result[key]) {
-            result[key] = [];
-        }
-        result[key].push(item);
-        return result;
-    }, {} as Record<K, T[]>);
-}, { name: 'groupBy', maxSize: 500 });
-
-/**
  * Converts a string to a slug format.
  * @param {string | null} text - The text to slugify.
  * @param {string} [separator="_"] - The separator to use.
@@ -92,16 +73,7 @@ export const slugify = memoize(function slugify(text: string | null, separator =
         .replace(/\s+/g, separator)
         .replace(/-/g, "_");
     return slug === "" ? "unknown" : slug;
-}, { name: 'slugify', maxSize: 200 });
-
-/**
- * Get the state content for an entity.
- * @param {string} entity_id - The entity ID.
- * @returns {string} - The state content.
- */
-export function getStateContent(entity_id: string): string {
-    return entity_id.startsWith('binary_sensor.') ? 'last-changed' : 'state'
-}
+}, 200);
 
 /**
  * Create an action config for navigation.
@@ -121,9 +93,9 @@ export function navigateTo(path: string): ActionConfig {
  * @param {string} entityId - The entity ID.
  * @returns {string} - The domain.
  */
-export const getEntityDomain = memoize(function getEntityDomain(entityId: string): string | undefined {
+export function getEntityDomain(entityId: string): string | undefined {
     return entityId.split(".")[0];
-}, { name: 'getEntityDomain', maxSize: 500 });
+}
 
 /**
  * Group entities by domain.
@@ -178,196 +150,6 @@ export function groupEntitiesByDomain(entity_ids: string[]): Record<string, stri
     });
 
     return grouped;
-}
-
-/**
- * Determine if an item should be created for a domain/device_class combination.
- * Centralizes all validation logic to eliminate duplication.
- *
- * @param params - Validation parameters
- * @returns True if the item should be created, false otherwise
- */
-function shouldCreateItem(params: {
-    domain: string;
-    device_class?: string;
-    scope_id: string;
-    area_slugs: string[];
-    domains: string[];
-}): boolean {
-    const { domain, device_class, scope_id, area_slugs, domains } = params;
-
-    // Check excluded domains
-    if (Helper.hearth_config?.excluded_domains?.includes(domain)) {
-        return false;
-    }
-
-    // Check excluded device classes
-    if (device_class && Helper.hearth_config?.excluded_device_classes?.includes(device_class)) {
-        return false;
-    }
-
-    // Check domain existence using createDomainTag for consistency
-    const domainToCheck = createDomainTag(domain, device_class);
-    if (!domains.includes(domainToCheck)) {
-        return false;
-    }
-
-    // Check global entities
-    if (getGlobalEntitiesExceptUndisclosed(domain, device_class).length === 0) {
-        return false;
-    }
-
-    // For area-specific items, check area entities
-    if (scope_id !== "global" && area_slugs.length > 0) {
-        const hasAreaEntities = area_slugs.some(slug => {
-            const area = Helper.areas[slug];
-            if (!area) return false;
-            const entities = Helper.getAreaEntities(area, domain, device_class);
-            return entities && entities.length > 0;
-        });
-
-        if (!hasAreaEntities) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-/**
- * Create a single chip or card for a domain/device_class.
- * Handles dynamic import, fallback creation, and error handling.
- *
- * @param params - Creation parameters
- * @returns The created chip/card or null if creation failed
- */
-async function createSingleItem(params: {
-    domain: string;
-    device_class?: string;
-    area_slug?: string | string[];
-    itemOptions?: any;
-    isChip: boolean;
-}): Promise<LovelaceChipConfig | LovelaceCardConfig | null> {
-    const { domain, device_class, area_slug, itemOptions, isChip } = params;
-
-    const className = Helper.sanitizeClassName(device_class ?? domain + (isChip ? "Chip" : "Card"));
-
-    try {
-        // Try to import specific chip/card class
-        const itemModule = await import(`./${isChip ? "chips" : "cards"}/${className}`);
-        const item = new itemModule[className](
-            { ...itemOptions, device_class, area_slug }
-        );
-        return isChip ? item.getChip() : item.getCard();
-    } catch {
-        // Fallback to Aggregate chip/card
-        if (isChip) {
-            const chipOptions: any = { ...itemOptions };
-            delete chipOptions.icon; // Let AggregateChip calculate it
-
-            const item = new AggregateChip({
-                ...chipOptions,
-                domain,
-                device_class,
-                area_slug,
-            });
-            return item.getChip();
-        } else {
-            const item = new AggregateCard({
-                ...itemOptions,
-                domain,
-                device_class,
-                area_slug,
-                tap_action: navigateTo(domain === "binary_sensor" || domain === "sensor" ? device_class ?? domain : domain)
-            });
-            return item.getCard();
-        }
-    }
-}
-
-/**
- * Create items (chips or cards) from a list.
- * @param {string[]} itemList - The list of items.
- * @param {Partial<chips.AggregateChipOptions> | Partial<generic.StrategyEntity>} [itemOptions] - The item options.
- * @param {string} [area_slug_or_global="global"] - The area slug or "global".
- * @param {string | string[]} [area_slug] - The area slug.
- * @param {boolean} isChip - Flag to determine if creating chips or cards.
- * @returns {Promise<LovelaceChipConfig[] | LovelaceCardConfig[]>} - The created items.
- */
-async function createItemsFromList(
-    itemList: string[],
-    itemOptions?: Partial<chips.AggregateChipOptions> | Partial<generic.StrategyEntity>,
-    area_slug_or_global = "global",
-    area_slug?: string | string[],
-    isChip = true
-): Promise<LovelaceChipConfig[] | LovelaceCardConfig[]> {
-    const items: (LovelaceChipConfig | LovelaceCardConfig)[] = [];
-    const area_slugs = area_slug ? Array.isArray(area_slug) ? area_slug : [area_slug] : [];
-    const domains = area_slug_or_global === "global"
-        ? Object.keys(Helper.domains)
-        : area_slugs.flatMap(area_slug => Object.keys(Helper.areas[area_slug]?.domains ?? {}));
-
-    for (const itemType of itemList) {
-        // Parse domain and device_class from item type using helper
-        const { domain, device_class } = parseDomainTag(itemType);
-
-        // Validate if item should be created (eliminates duplicate code)
-        if (!shouldCreateItem({ domain, device_class, scope_id: area_slug_or_global, area_slugs, domains })) {
-            continue;
-        }
-
-        // Create the item
-        try {
-            const item = await createSingleItem({
-                domain,
-                device_class,
-                area_slug,
-                itemOptions,
-                isChip
-            });
-
-            if (item) {
-                items.push(item);
-            }
-        } catch (e) {
-            Helper.logError(`An error occurred while creating the ${itemType} ${isChip ? 'chip' : 'card'}!`, e);
-        }
-    }
-    return items;
-}
-
-/**
- * Create chips from a list.
- * @param {string[]} chipsList - The list of chips.
- * @param {Partial<chips.AggregateChipOptions>} [chipOptions] - The chip options.
- * @param {string} [area_slug_or_global="global"] - The area slug or "global".
- * @param {string | string[]} [area_slug] - The area slug.
- * @returns {Promise<LovelaceChipConfig[]>} - The created chips.
- */
-export async function createChipsFromList(
-    chipsList: string[],
-    chipOptions?: Partial<chips.AggregateChipOptions>,
-    area_slug_or_global = "global",
-    area_slug?: string | string[]
-): Promise<LovelaceChipConfig[]> {
-    return createItemsFromList(chipsList, chipOptions, area_slug_or_global, area_slug, true) as Promise<LovelaceChipConfig[]>;
-}
-
-/**
- * Create cards from a list.
- * @param {string[]} cardsList - The list of cards.
- * @param {Partial<generic.StrategyEntity>} [cardOptions] - The card options.
- * @param {string} [area_slug_or_global="global"] - The area slug or "global".
- * @param {string | string[]} [area_slug] - The area slug.
- * @returns {Promise<LovelaceCardConfig[]>} - The created cards.
- */
-export async function createCardsFromList(
-    cardsList: string[],
-    cardOptions?: Partial<generic.StrategyEntity>,
-    area_slug_or_global = "global",
-    area_slug?: string | string[]
-): Promise<LovelaceCardConfig[]> {
-    return createItemsFromList(cardsList, cardOptions, area_slug_or_global, area_slug, false) as Promise<LovelaceCardConfig[]>;
 }
 
 /**
@@ -627,7 +409,7 @@ export function createFloorScopeChips(
  * @param {string} [device_class] - The device class.
  * @returns {string} - The translation key.
  */
-export const getDomainTranslationKey = memoize(function getDomainTranslationKey(domain: string, device_class?: string) {
+export function getDomainTranslationKey(domain: string, device_class?: string) {
     if (domain === 'scene') return 'ui.dialogs.quick-bar.commands.navigation.scene'
     // "devices" is a Hearth view, not a Home Assistant domain. It must be
     // matched before the device_class test: view titles pass device_class "_".
@@ -639,7 +421,7 @@ export const getDomainTranslationKey = memoize(function getDomainTranslationKey(
     // (Home/Area/Floor/Security views).
     if (device_class) return `component.${domain}.entity_component.${device_class}.name`
     return `component.${domain}.entity_component._.name`
-}, { name: 'getDomainTranslationKey', maxSize: 150 });
+}
 
 /**
  * Localize a key, with a fallback when the translation is missing.
@@ -722,35 +504,22 @@ export function escapeTemplate(text: string): string {
 }
 
 /**
- * Get the translation key for a state.
- * @param {string} state - The state.
- * @param {string} domain - The domain.
- * @param {string} [device_class] - The device class.
- * @returns {string} - The translation key.
- */
-export const getStateTranslationKey = memoize(function getStateTranslationKey(state: string, domain: string, device_class?: string) {
-    if (domain === 'scene') return 'ui.dialogs.quick-bar.commands.navigation.scene'
-    if (AGGREGATE_DOMAINS.includes(domain)) return `component.${domain}.entity_component.${device_class}.state.${state}`
-    return `component.${domain}.entity_component._.name`
-}, { name: 'getStateTranslationKey', maxSize: 200 });
-
-/**
  * Get the name of a floor.
  * @param {StrategyFloor} floor - The floor.
  * @returns {string} - The floor name.
  */
-export const getFloorName = memoize(function getFloorName(floor: StrategyFloor): string {
+export function getFloorName(floor: StrategyFloor): string {
     return floor.floor_id === UNDISCLOSED ? (Helper.localize("component.hearth.entity.text.common_labels.state.other_areas") || "Other areas") : floor.name
-}, { name: 'getFloorName', maxSize: 50 });
+}
 
 /**
  * Get the name of an area.
  * @param {StrategyArea} area - The area.
  * @returns {string} - The area name.
  */
-export const getAreaName = memoize(function getAreaName(area: StrategyArea): string {
+export function getAreaName(area: StrategyArea): string {
     return area.area_id === UNDISCLOSED ? Helper.localize("ui.card.area.area_not_found") : area.name
-}, { name: 'getAreaName', maxSize: 100 });
+}
 
 /**
  * Get the display name of a device.
@@ -837,7 +606,7 @@ export const getGlobalEntitiesExceptUndisclosed = memoize(function getGlobalEnti
         // For specific device_class, use simple filter with domainTag
         return !Helper.areas[UNDISCLOSED]?.domains?.[domainTag]?.includes(entity.entity_id);
     }).map(e => e.entity_id) ?? [];
-}, { name: 'getGlobalEntitiesExceptUndisclosed', maxSize: 200 }) as (domain: string, device_class?: string | null) => string[];
+}, 200);
 
 /**
  * Process floors and areas to generate view sections.

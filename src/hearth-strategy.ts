@@ -11,13 +11,6 @@ import { initVersionCheck } from "./version-check";
 import { processEmbeddedViews, loadEmbeddedDashboard, applyEmbeddedViewMetadata } from "./embedLovelace";
 import { PerformanceProfiler } from "./utils/performanceProfiler";
 
-// Extend Window interface for refresh listener flag
-declare global {
-  interface Window {
-    _hearthRefreshListener?: boolean;
-  }
-}
-
 /**
  * The Hearth dashboard strategy (custom:hearth-strategy).
  *
@@ -37,22 +30,13 @@ class HearthStrategy extends HTMLTemplateElement {
   static async generateDashboard(info: generic.DashBoardInfo): Promise<LovelaceConfig> {
     const perfKey = PerformanceProfiler.start('generateDashboard');
 
-    if (!Helper.isInitialized()) await Helper.initialize(info);
+    const firstLoad = !Helper.isInitialized();
+    if (firstLoad) await Helper.initialize(info);
 
-    // Initialize version check (runs async, doesn't block dashboard generation)
-    initVersionCheck(info.hass).catch((error) => {
+    // Runs async, doesn't block dashboard generation
+    initVersionCheck(info.hass, firstLoad ? Helper.hearth_config?.version : undefined).catch((error) => {
       console.error("[Hearth] Version check initialization failed:", error);
     });
-
-    // Setup refresh listener (only once)
-    if (!window._hearthRefreshListener) {
-      window._hearthRefreshListener = true;
-
-      window.addEventListener('hearth-refreshed', () => {
-        // The refresh function in Helper.ts will handle the reload
-        // No logging needed here as Helper already logs
-      });
-    }
 
     const views: LovelaceViewConfig[] = info.config?.views ?? [];
 

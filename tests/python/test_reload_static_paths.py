@@ -47,6 +47,7 @@ class FakeHttp:
 
     def __init__(self) -> None:
         self.urls: list[str] = []
+        self.cache_headers: list[bool] = []
 
     async def async_register_static_paths(self, configs) -> None:
         for config in configs:
@@ -57,6 +58,7 @@ class FakeHttp:
                 )
                 raise RuntimeError(msg)
             self.urls.append(config.url_path)
+            self.cache_headers.append(config.cache_headers)
 
 
 @pytest.fixture
@@ -204,3 +206,17 @@ def test_missing_js_file_skipped(mock_hass, harness, monkeypatch):
     present = [url for url in URLS if not url.endswith(missing)]
     assert harness.http.urls == [STATIC_DIR_URL]
     assert harness.resources == present
+
+
+@pytest.mark.parametrize(
+    ("version", "cached"), [("0.2.0", True), ("0.0.0", False), ("unknown", False)]
+)
+def test_browsers_cache_the_files_of_a_release_only(
+    mock_hass, harness, monkeypatch, version, cached
+):
+    # A development build keeps the same version: caching would hide rebuilds.
+    monkeypatch.setattr(integration, "VERSION", version)
+
+    asyncio.run(integration.async_setup(mock_hass, {}))
+
+    assert harness.http.cache_headers == [cached]

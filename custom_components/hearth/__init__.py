@@ -128,8 +128,14 @@ async def _async_register_static_files(hass: HomeAssistant) -> list[str]:
     # for views/cards/chips), so the build emits extra content-hashed chunk
     # files that aren't in JS_FILES and still need to be reachable. The
     # prefix must match publicPath in rspack.config.cjs.
+    #
+    # Browsers may keep the files of a release: every URL carries its version or
+    # a content hash. A development build keeps version 0.0.0 across rebuilds.
+    cacheable = VERSION not in ("0.0.0", "unknown")
     await hass.http.async_register_static_paths([
-        StaticPathConfig(f"/{DOMAIN}_files/www", str(base_path), cache_headers=False),
+        StaticPathConfig(
+            f"/{DOMAIN}_files/www", str(base_path), cache_headers=cacheable
+        ),
     ])
     domain_data[STATIC_FILES_KEY] = present
     return present

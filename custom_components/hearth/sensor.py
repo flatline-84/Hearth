@@ -84,7 +84,7 @@ from .entity_group import (
     build_scoped_groups,
     is_aggregatable_entry,
     resolve_floors_for_areas,
-    scan_domain_members,
+    scan_members_by_device_class,
 )
 from .group_manager import PlatformGroupManager
 from .registry_cleanup import async_report_built
@@ -295,7 +295,6 @@ async def _build_aggregate_sensors(
                 HearthAggregateSensor(
                     hass=hass,
                     domain=domain,
-                    device_class_filter=None,
                     scope_id=None,
                     tracked_entity_ids=entity_ids,
                     config_entry=config_entry,
@@ -308,7 +307,6 @@ async def _build_aggregate_sensors(
                 HearthAggregateSensor(
                     hass=hass,
                     domain=domain,
-                    device_class_filter=None,
                     scope_id=floor_id,
                     tracked_entity_ids=entity_ids,
                     config_entry=config_entry,
@@ -342,7 +340,6 @@ class HearthAggregateSensor(SensorEntity):
         self,
         hass: HomeAssistant,
         domain: str,
-        device_class_filter: None,
         scope_id: str | None,
         tracked_entity_ids: list[str],
         config_entry: ConfigEntry,
@@ -488,9 +485,6 @@ class HearthNumericAggregateSensor(SensorEntity):
         self._attr_extra_state_attributes: dict[str, Any] = {}
         self._unsub_state_changed: CALLBACK_TYPE | None = None
         self._debounce_unsub: CALLBACK_TYPE | None = None
-
-    def is_empty(self) -> bool:
-        return not self._member_entity_ids and not self._official_entity_id
 
     async def async_update_members(
         self,
@@ -789,14 +783,14 @@ async def _build_numeric_sensors(
     area_reg = ar.async_get(hass)
     entities: list[HearthNumericAggregateSensor] = []
 
+    members_by_class = scan_members_by_device_class(
+        hass, domain="sensor", exclusions=exclusions, require_state=False
+    )
+
     for device_class in sorted(_discover_numeric_device_classes(hass, exclusions)):
-        scoped = scan_domain_members(
-            hass,
-            domain="sensor",
-            device_class=device_class,
-            exclusions=exclusions,
-            require_state=False,
-        )
+        # No sensor of this class in any area: nothing to build.
+        if (scoped := members_by_class.get(device_class)) is None:
+            continue
 
         # Sample members' real state_class rather than assuming "measurement"
         # for every device_class — sum-type sensors (energy, water, gas, ...)
@@ -1049,7 +1043,7 @@ def _scan_all_entities_by_area(
     hass: HomeAssistant, exclusions: ExclusionConfig
 ) -> tuple[dict[str, list[str]], dict[str, str]]:
     """
-    Every entity in every area, regardless of domain — unlike scan_domain_members,
+    Every entity in every area, regardless of domain — unlike the domain scans,
     the health sensor isn't limited to the domains this integration already
     groups; a dead sensor.* or climate.* entity should show up too.
     """
